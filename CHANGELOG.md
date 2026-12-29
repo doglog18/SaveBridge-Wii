@@ -1,0 +1,32 @@
+# Changelog
+
+## v0.3.1 Beta — first public release candidate
+
+- Replace and Merge Mii restore modes in individual and bulk restore.
+- Duplicate and possible ID conflict protection; preserve existing slots in Merge.
+- Original slot preference, capacity checks, paged confirmation and detailed results.
+- Verified on one real Wii: Mii merge succeeded and repeat merge added zero Miis.
+- Public documentation and self-contained synthetic host-test fixtures.
+
+## v0.3.0 — performance and menus
+
+- Streamlined menus, held D-pad and paged reports.
+- Table-based checksums, streaming byte comparisons, fewer verification copies and faster snapshot allocation.
+- Verified rollback and preflight retained.
+
+## v0.2.7 — original disc listing metadata
+
+- Accept structurally valid original disc TMDs with empty signature fields under the existing ownership, archive and listing safeguards.
+- Source metadata capture, manual listing recovery and listing repair journal.
+- Original metadata correction resolved a Data Management issue on a real console.
+
+## v0.2.0–0.2.2 — bulk restore and listing visibility
+
+- One-click backup and restore of supported Miis and game saves.
+- Automatic original disc TMD listing addition, long-path staging fix and per-title reporting.
+- Skip identical saves and known unsupported states; stop on unexpected errors.
+
+## v0.1.x — foundation
+
+- Validated Mii database backups/restores, FAT32 storage, USB and IOS fixes.
+- Staged NAND transactions, ownership mapping and creation of eligible missing saves.
