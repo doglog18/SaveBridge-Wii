@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>SaveBridge Listing Test</name>
+  <coder>SaveBridge Wii contributors</coder>
+  <version>0.3.1-listing-test</version>
+  <release_date>20261229000000</release_date>
+  <short_description>Reversible disc listing recovery</short_description>
+  <long_description>Experimentally isolate Data Management freezes. Verify completed bulk or individual listing journal and matching TMD-only directories. Move listings into persistent NAND holding folders or back, with verified external metadata backups. Full destination NAND backup and recovery required.</long_description>
+  <ahb_access/>
+</app>

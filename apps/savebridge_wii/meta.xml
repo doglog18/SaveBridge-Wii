@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>SaveBridge Wii</name>
+  <coder>OpenAI</coder>
+  <version>0.3.1-mii-merge-beta</version>
+  <release_date>20261229000000</release_date>
+  <short_description>Fast Wii save and Mii migration</short_description>
+  <long_description>Choose Replace or Merge for Miis, including bulk migration. Merge preserves existing slots and original IDs. Streamlined menus and faster verified game save restore. Original disc TMD metadata including empty signature fields; verified rollback copies. Bulk migration and automatic missing disc listing metadata. Make a full NAND backup first.</long_description>
+  <ahb_access/>
+</app>

@@ -78,11 +78,11 @@ export DEVKITPRO=/opt/devkitpro
 make -j2
 ```
 
-The result is `apps/savebridge_wii/boot.dol`. Optional recovery utilities can be compiled separately with `make listing-recovery`, `make inspector` or `make kmne-recovery`. These are specialized developer diagnostics; read the relevant documentation before use.
+The result is `apps/savebridge_wii/boot.dol`. Optional recovery utilities can be compiled separately with `make listing-recovery` or `make inspector`. These are specialized developer diagnostics; read the relevant documentation before use. Console-specific development-only recovery diagnostics are excluded from the public distribution.
 
 ### Host tests
 
-On Linux or WSL with Python 3 and a C++17 compiler (all 11 suites passed with the public synthetic fixtures):
+On Linux or WSL with Python 3 and a C++17 compiler (all 10 public suites passed with the public synthetic fixtures):
 
 ```sh
 bash tests/run_host_tests.sh

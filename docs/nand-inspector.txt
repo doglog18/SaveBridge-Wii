@@ -1,0 +1,42 @@
+SAVEBRIDGE INSPECTOR 0.2.3 — READ-ONLY DATA MANAGEMENT DIAGNOSTIC
+================================================================
+
+Use this separate Homebrew Channel app to diagnose a freeze entering Wii
+Data Management after a restore. It does not repair, delete, restore or
+modify any NAND file. It may apply temporary IOS read-access patches in RAM.
+The report is written only to the selected external FAT32 SD/USB device.
+Keep your original full NAND and SaveBridge backups, rollback and reports.
+
+1. Exit any homebrew app normally and turn the Wii off. Remove the SD card
+   and USB hard drive, turn the Wii back on, and test Data Management once.
+   If it works, tell us before making any other changes.
+2. Turn the Wii off, reconnect USB/SD, then extract the apps/savebridge_inspector
+   folder to the root of your existing FAT32 drive on a computer.
+   This does not replace apps/savebridge_wii or your savebridge backups.
+3. Launch SaveBridge Inspector on the DESTINATION Wii in Homebrew Channel.
+4. Choose Inspect and compare with backup and select the exact original snapshot used for restore. If unavailable,
+   choose Inspect installed saves only. Confirm A.
+5. Let the scan finish. It compares CRC32 hashes of the live save archives
+   (not byte-for-byte comparisons in this audit), checks the structure of
+   ordinary disc TMDs, save banners, permissions, UID registration, ES title
+   enumeration, NAND free capacity, and leftover recovery paths.
+6. Keep the newest savebridge/reports/NNNN/nand_menu_audit.txt. Share only redacted logs.
+   It is written incrementally, so a partial report is useful if scanning stalls.
+7. Do not run additional restores or delete files while diagnosing the freeze.
+
+A CHECK flag alone does not establish corruption. A CRC difference may be
+normal after playing a game. Structural TMD checks do not verify a digital
+signature; the app does not guarantee compatibility of a save or TMD with
+the Wii System Menu.
+
+The diagnostic was built with devkitPPC/libogc. The host regression test
+verified that malformed banners and unexpected staging folders are reported
+without deletion or modification. The compiled inspector was checked for
+absence of NAND create/write/delete/rename/set-attribute/format functions.
+This exact inspector has not yet been tested on a physical Wii.
+
+Build: set DEVKITPRO to a suitable devkitPro installation, then make inspector.
+Host test: g++ -std=c++17 -O2 tests/audit_test.cpp -o audit_test && ./audit_test
+
+Reference: https://wiibrew.org/wiki/Savegame_Files
+Reference: https://wiibrew.org/wiki//dev/fs

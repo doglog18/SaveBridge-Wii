@@ -1,0 +1,112 @@
+SAVEBRIDGE LISTING TEST 0.3.1 — REVERSIBLE DIAGNOSTIC
+====================================================
+
+Experimental recovery tool for a Wii Data Management freeze following a
+completed SaveBridge bulk restore. This is a separate app; it does not
+replace SaveBridge Wii or SaveBridge Inspector.
+
+IMPORTANT
+- Before any move, make a verified FULL NAND backup of the DESTINATION
+  Wii and establish a working recovery method. A source save snapshot
+  is not a full NAND backup. This tool cannot establish that BootMii or
+  Priiloader is available. The confirmation is a user assertion.
+- If you do not yet have a full NAND backup and recovery method, use
+  ONLY the read-only preflight; cancel any move.
+- Keep the source snapshot, its .meta/.tmdmeta files, all rollback folders,
+  and the original completed restore_journal.txt unchanged.
+- Do not start games, reinstall titles, use another save manager, run
+  Restore Everything, or repair disc listings during the experiment.
+  Games may regenerate a TMD; if both copies exist the tool stops.
+- Do not unplug storage or interrupt power during the moves. The tool is
+  experimental and has not been run on a physical Wii.
+- Keep the report and per-title raw TMD backup copies. Do not remove the
+  NAND holding area (/shared2/sbwmenu) yourself, even if it looks empty.
+
+0.3.0 CHANGE
+The companion is rebuilt with compatible faster checksums, snapshot
+allocation and paged menus. Existing journals remain compatible.
+
+0.2.7 CHANGE
+Supports the original TMDs with empty signature fields, with the same
+byte-for-byte source and checksum checks. A completed individual listing
+repair journal is now eligible in addition to a completed bulk journal.
+Previously used empty holding directories with expected attributes can
+remain; unrelated nonempty directories still block all moves.
+Use one recovery journal at a time and keep the original backup unchanged.
+This does not repair a save itself or guarantee Data Management will work.
+
+0.2.5 CHANGE
+The 0.2.4 hardware run stopped at the holding-root attributes check before
+any verified moves. This build accepts the observed earlier homebrew
+service UID/GID 0x000f as well as root UID/GID 0, with exact flags 00 and
+permissions 3/3/0. It prints the actual attributes when blocked and on
+successful preflight. Existing empty holding folders may be reused; no
+ownership changes are made. If the new check fails, preserve the folder
+and share the displayed attributes. This is still a hardware-unverified
+diagnostic, not a confirmed Data Management fix.
+
+INSTALL
+Copy apps/savebridge_listing_test to the root of the FAT32 SD/USB drive
+used for the restore. Leave the existing savebridge folders and apps
+unchanged. Launch SaveBridge Listing Test from the Homebrew Channel.
+
+READ-ONLY PRECHECK
+Select "Verify journal and listing status (read only)".
+Select the completed restore journal and the matching source snapshot.
+The number of verified candidates must agree with the journal. Confirm the
+installed and held counts match the expected recovery state. Any disagreement
+blocks the test; do not force it. Share only redacted error information.
+This option writes no NAND files.
+
+TEST (ONLY AFTER FULL NAND BACKUP AND WORKING RECOVERY)
+1. Choose "Temporarily hold newly added listings". Select the same
+   completed journal and source snapshot.
+2. Review the counts. Press PLUS only if you have the full backup and
+   recovery method. The app validates all candidate TMD-only directories
+   and copies each title.tmd to a new external report folder before
+   moving the directory to /shared2/sbwmenu/<8 hex digit title>/content.
+   The move retains the original directory/file attributes. It checks
+   the live save CRC before and after each move. It cannot write file
+   contents, delete paths, change attributes, or move game data.
+3. Wait until LISTING TEST COMPLETE. On failure, stop, keep all reports
+   and held metadata, and do not manually clean up. The preflight
+   can recognize a partial run when exactly one copy of each listing
+   remains. Any ambiguous move or collision blocks further operations.
+4. Exit the app normally to the Wii Menu. Open Wii Data Management,
+   including Wii Save Data if the menu opens. Do not launch affected
+   games while listings are held. Some entries may temporarily be hidden.
+5. Tell us whether the menu works. Upload the newest
+   savebridge/reports/NNNN/listing_recovery.txt and/or a result photo.
+6. If Data Management still freezes, return to this app using Homebrew
+   Channel and choose "Restore all held listings" with the same journal
+   and snapshot to reverse the test, if preflight is clean. If the menu
+   works, contact us before restoring half; "Restore half of held listings"
+   restores the first half of the currently held verified titles in journal
+   order, for a later controlled experiment.
+7. "Restore all held listings" moves the exact original directories back
+   without overwriting existing content. Empty holding folders intentionally
+   remain; no recursive cleanup or file deletion is performed.
+
+SAFETY / VALIDATION
+The journal must identify a completed, failure-free restore and an exact
+count of paired BEGIN/ADDED records. Only those ordinary disc titles
+(00010000) are candidates. Matching archive/ownership/TMD sidecars,
+registered UID, live save, exact TMD bytes and permissions, absence of
+unrelated content, and unambiguous original/holding paths are required.
+Neither structural TMD checks nor CRC matching establishes compatibility
+with the System Menu. This experiment does not guarantee fixing the freeze.
+
+Host tests cover the journal parser, synthetic listings, unrelated
+content, changed game progress, simulated rename failure and post-move
+verification rollback, partial-run recovery, collisions, restoring half
+and all, and hard path guards. The Wii binary was checked for absence of
+ISFS file creation, write, deletion, attribute change and format functions.
+The only linked persistent NAND mutation APIs are restricted mkdir and
+rename. Original metadata is held on NAND and backed up on USB; the tool
+never modifies the Mii database, saves, system files, tickets, or uid.sys.
+
+Build: set DEVKITPRO and run make listing-recovery.
+Tests: g++ -std=c++17 -O2 tests/listing_recovery_test.cpp -o listing_test
+./listing_test
+g++ -std=c++17 -O2 tests/listing_guard_test.cpp -o listing_guard
+./listing_guard

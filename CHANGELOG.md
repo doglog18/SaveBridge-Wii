@@ -6,7 +6,7 @@
 - Duplicate and possible ID conflict protection; preserve existing slots in Merge.
 - Original slot preference, capacity checks, paged confirmation and detailed results.
 - Verified on one real Wii: Mii merge succeeded and repeat merge added zero Miis.
-- Public documentation and self-contained synthetic host-test fixtures.
+- Public documentation and self-contained synthetic host-test fixtures. Console-specific diagnostics are excluded.
 
 ## v0.3.0 — performance and menus
 

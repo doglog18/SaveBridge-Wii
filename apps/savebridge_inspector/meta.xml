@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>SaveBridge Inspector</name>
+  <coder>SaveBridge Wii contributors</coder>
+  <version>0.2.3-diagnostic</version>
+  <release_date>20261228000000</release_date>
+  <short_description>Read-only NAND menu diagnostics</short_description>
+  <long_description>Inspect Wii save banners, TMDs, UID mappings, NAND capacity and verify archive CRC comparisons. Writes a text report only to SD/USB; NAND mutations disabled.</long_description>
+  <ahb_access/>
+</app>

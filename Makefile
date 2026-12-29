@@ -41,13 +41,3 @@ apps/savebridge_listing_test/boot.dol: build/listing_recovery.elf
 	mkdir -p apps/savebridge_listing_test
 	$(DEVKITPRO)/tools/bin/elf2dol $< $@
 .PHONY: listing-recovery
-
-kmne-recovery: apps/savebridge_kmne_test/boot.dol
-build/kmne_recovery.o: source/main.cpp source/mii_merge.h source/kmne_recovery.h source/listing_recovery.h source/storage_scan.h | build
-	$(PPC)g++ $(CFLAGS) -DKMNE_RECOVERY_APP -std=gnu++17 -ffunction-sections -fdata-sections -c $< -o $@
-build/kmne_recovery.elf: build/kmne_recovery.o build/libpatcher.o
-	$(PPC)g++ $(MACH) -Wl,--gc-sections $^ $(LIB) -lfat -lwiiuse -lbte -logc -lm -o $@
-apps/savebridge_kmne_test/boot.dol: build/kmne_recovery.elf
-	mkdir -p apps/savebridge_kmne_test
-	$(DEVKITPRO)/tools/bin/elf2dol $< $@
-.PHONY: kmne-recovery
