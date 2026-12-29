@@ -12,4 +12,8 @@ The tester reported v0.4.1 working on physical Wii hardware. This build makes th
 
 Extract the ZIP to the root of FAT32 SD or USB; replace only `apps/savebridge_wii/`. Keep the existing `savebridge/` folder, including local covers, snapshots, reports and rollback files. Launch from Homebrew Channel. Keep v0.4.1 for fallback.
 
-**Safety:** the application performs real NAND writes during restores. Use a verified full NAND backup and working recovery method. Independent restore preflight and separate PLUS (GameCube R) confirmation are unchanged. The new cover layout has not yet been tested on physical Wii hardware.
+**Safety:** the application performs real NAND writes during restores. Use a verified full NAND backup and working recovery method. Independent restore preflight and separate PLUS (GameCube R) confirmation are unchanged. The tester reported that the new v0.4.2 cover-grid build appeared to work on their physical Wii. All 14 synthetic host test suites passed and the Wii-target build succeeded. Testing remains limited; this is a pre-release.
+
+## Tested download
+
+The release asset is the exact test ZIP; it was built from commit `e1f4d2f6f5aa8918981fda06a1071abd59462f43`. Its embedded documentation predates the tester's confirmation.\n\nSHA-256: `c8b631caa80ee177968ea6003ba72373ae0411f2d5e0bde2307483f6a47e219e`\n
