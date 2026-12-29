@@ -44,6 +44,10 @@ int main(int argc,char** argv){
  bad=mockTmd(ids[0]);bad[0x193]^=1;fails([&]{validateDiscTmd(bad,ids[0]);});
  bad=mockTmd(ids[0]);bad[3]=2;fails([&]{validateDiscTmd(bad,ids[0]);});
  string snapshot=root+"/backups/0001";
+ auto integrity=verifySnapshot(snapshot);assert(integrity.complete&&!integrity.warnings);
+ assert(integrity.summary.find(outcomeCounts("Game archives",4,0,0,0))!=string::npos);
+ assert(integrity.summary.find(outcomeCounts("Ownership metadata",4,0,0,0))!=string::npos);
+ assert(integrity.summary.find(outcomeCounts("Disc metadata",4,0,0,0))!=string::npos);
  for(auto& t:ids){
   string arc=join(snapshot,t+".sbw");assert(exists(arc+".meta")&&exists(arc+".tmdmeta"));removeTree(titlePath(t));
  }

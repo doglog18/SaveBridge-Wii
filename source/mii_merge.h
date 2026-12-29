@@ -18,6 +18,7 @@ static string miiCollisionKey(const unsigned char* r){
 struct MiiRestorePlan{
  MiiMode mode=MiiMode::Replace;
  vector<unsigned char> source,original,result;
+ bool selective=false;std::set<unsigned> selected;
  unsigned installed=0,incoming=0,added=0,identical=0,conflicts=0,moved=0,finalCount=0;
  string details;
 };
@@ -36,18 +37,23 @@ static MiiIndex indexMiis(const vector<unsigned char>& b,const string& label){
  }
  return idx;
 }
-static MiiRestorePlan makeMiiPlan(const vector<unsigned char>& source,const vector<unsigned char>& original,MiiMode mode){
+static MiiRestorePlan makeMiiPlan(const vector<unsigned char>& source,const vector<unsigned char>& original,MiiMode mode,const std::set<unsigned>* selection=nullptr){
  auto issue=dbProblem(source);if(!issue.empty())die("Source Mii database: "+issue);
  issue=dbProblem(original);if(!issue.empty())die("Installed Mii database: "+issue);
  if(source.size()!=original.size())die("Source and installed database sizes differ. NAND untouched.");
  MiiRestorePlan p;p.mode=mode;p.source=source;p.original=original;
  p.installed=countMiis(original);p.incoming=countMiis(source);
+ if(selection){
+  if(mode!=MiiMode::Merge||selection->empty())die("Select at least one Mii; selected imports are merge-only");
+  for(unsigned i:*selection)if(i>=MII_SLOTS||emptyMiiRecord(miiRecord(source,i))||nameOf(miiRecord(source,i)).empty())die("Selected Mii slot unavailable");
+  p.selective=true;p.selected=*selection;p.incoming=selection->size();
+ }
  if(mode==MiiMode::Replace){p.result=source;p.finalCount=p.incoming;return p;}
  (void)indexMiis(source,"Source");auto dst=indexMiis(original,"Destination");
  p.result=original;
  vector<unsigned> missing;
  for(unsigned i=0;i<MII_SLOTS;i++){
-  auto r=miiRecord(source,i);if(emptyMiiRecord(r))continue;
+  auto r=miiRecord(source,i);if(emptyMiiRecord(r)||(p.selective&&!p.selected.count(i)))continue;
   auto it=dst.slots.find(miiCollisionKey(r));
   if(it==dst.slots.end()){missing.push_back(i);continue;}
   unsigned j=it->second;bool same=!memcmp(r,miiRecord(original,j),MII_BYTES);
@@ -85,7 +91,7 @@ static MiiRestorePlan makeMiiPlan(const vector<unsigned char>& source,const vect
 }
 static string miiPlanSummary(const MiiRestorePlan& p){
  if(p.mode==MiiMode::Replace)return "Replace: "+std::to_string(p.installed)+" installed -> "+std::to_string(p.incoming)+" source Miis (destination-only removed)";
- return "Merge: keep "+std::to_string(p.installed)+", add "+std::to_string(p.added)+", total "+std::to_string(p.finalCount)+
+ return string(p.selective?"Selected Miis ("+std::to_string(p.incoming)+"): ":"")+"Merge: keep "+std::to_string(p.installed)+", add "+std::to_string(p.added)+", total "+std::to_string(p.finalCount)+
   "\nAlready present: "+std::to_string(p.identical)+"; ID conflicts kept: "+std::to_string(p.conflicts)+
   "\nNew Miis changing slots: "+std::to_string(p.moved);
 }

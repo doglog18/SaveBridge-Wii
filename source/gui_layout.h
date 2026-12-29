@@ -128,20 +128,25 @@ inline void icon(Surface& s,int x,int y,int id,Color c){
   case 2:s.frame({x,y+5,32,22},c,3);s.rect({x+5,y+14,12,3},c);s.rect({x+10,y+9,3,13},c);s.rect({x+23,y+11,4,4},c);s.rect({x+26,y+19,4,4},c);break;
   case 3:s.rect({x+10,y+3,12,11},c);s.frame({x+4,y+17,24,12},c,3);break;
   case 4:s.frame({x,y+8,31,20},c,3);s.rect({x+3,y+4,13,5},c);break;
+  case 8:s.frame({x+3,y+2,27,28},c,3);s.rect({x+9,y+15,4,8},c);s.rect({x+13,y+19,5,4},c);s.rect({x+17,y+11,4,9},c);s.rect({x+21,y+7,4,6},c);break;
   case 5:s.frame({x+6,y+6,20,20},c,4);s.rect({x+12,y,8,6},c);s.rect({x+12,y+26,8,6},c);s.rect({x,y+12,6,8},c);s.rect({x+26,y+12,6,8},c);break;
   default:s.frame({x+1,y+3,21,26},c,3);s.rect({x+12,y+14,20,3},c);s.rect({x+25,y+10,4,11},c);break;
  }
 }
-inline void drawMenu(Surface& s,const string& title,const vector<string>& items,const string& sub,int sel,bool dash,int px=-1,int py=-1){
+inline void drawMenu(Surface& s,const string& title,const vector<string>& items,const string& sub,int sel,bool dash,int px=-1,int py=-1,const string& storage="",int usedPct=-1){
  base(s,dash?"SaveBridge Wii":title,sub);
  if(dash){
-  const std::array<Color,7> colors{0x214b76,0x19534d,0x45396b,0x684321,0x254969,0x354358,0x3e4353};
+  const std::array<Color,8> colors{0x214b76,0x19534d,0x45396b,0x684321,0x254969,0x26564a,0x354358,0x3e4353};
   for(int i=0;i<(int)items.size();i++){
-   Rect r=tile(i);s.rect(r,colors[std::min(i,6)]);if(i==sel)s.frame(r,blue,3);
-   icon(s,r.x+13,r.y+17,i,i==sel?white:muted);
+   Rect r=tile(i);s.rect(r,colors[items.size()==7&&i>=5?i+1:std::min(i,7)]);if(i==sel)s.frame(r,blue,3);
+   icon(s,r.x+13,r.y+17,items.size()==8&&i==5?8:items.size()==8&&i>5?i-1:i,i==sel?white:muted);
    string label=items[i];auto lines=wrap(label,r.w-64,2);
    int y=r.y+(r.h-int(std::min<size_t>(2,lines.size()))*20)/2;
    for(size_t n=0;n<std::min<size_t>(2,lines.size());n++)text(s,r.x+56,y+20*n,lines[n],fg,2,r.w-64);
+  }
+  if(!storage.empty()){
+   text(s,32,415,storage,muted,2,390);
+   if(usedPct>=0){s.rect({458,418,150,10},panel2);s.rect({458,418,150*std::clamp(usedPct,0,100)/100,10},blue);}
   }
  }else{
   int page=sel/LIST_ROWS;
@@ -159,6 +164,35 @@ inline void drawMenu(Surface& s,const string& title,const vector<string>& items,
   text(s,320-width(counter,2)/2,419,counter,muted,2,360);
  }
  footer(s,"Point/D-pad   A: Select   B: Back   HOME: Exit");
+ if(px>=0&&py>=0)pointer(s,px,py);
+}
+constexpr int COVER_ROWS=4;
+inline Rect coverTile(int i){return {32+i*146,108,138,280};}
+inline int coverHit(int count,int page,int x,int y){
+ for(int i=0;i<COVER_ROWS;i++){int n=page*COVER_ROWS+i;if(n<count&&coverTile(i).contains(x,y))return n;}
+ return -1;
+}
+constexpr Rect coverPrev{32,407,104,34},coverList{146,407,108,34},coverDone{264,407,224,34},coverNext{500,407,108,34};
+struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;};
+inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>& cards,int first,int total,int selected,bool multi,unsigned numSelected,int px=-1,int py=-1){
+ base(s,title,multi?std::to_string(numSelected)+" selected | A: Toggle game":"Choose a game | Local cover artwork");
+ for(int i=0;i<(int)cards.size()&&i<COVER_ROWS;i++){
+  auto r=coverTile(i);auto& c=cards[i];s.rect(r,panel);if(first+i==selected)s.frame(r,blue,3);
+  s.rect({r.x+12,r.y+12,114,160},panel2);
+  if(c.w>0&&c.h>0&&c.w<=114&&c.h<=160&&c.rgb.size()==size_t(c.w)*c.h){
+   int x0=r.x+(r.w-c.w)/2,y0=r.y+12+(160-c.h)/2;
+   for(int y=0;y<c.h;y++)for(int x=0;x<c.w;x++)s.rect({x0+x,y0+y,1,1},c.rgb[size_t(y)*c.w+x]);
+  }else{icon(s,r.x+53,r.y+68,2,muted);text(s,r.x+18,r.y+120,"No cover",muted,2,110);}
+  auto lines=wrap(c.name,r.w-16,2);
+  for(int j=0;j<std::min<int>(3,lines.size());j++)text(s,r.x+8,r.y+180+j*19,lines[j],fg,2,r.w-16);
+  text(s,r.x+8,r.y+240,c.id,muted,2,r.w-16);
+  if(multi){s.rect({r.x+8,r.y+260,14,14},c.checked?green:panel2);s.frame({r.x+8,r.y+260,14,14},c.checked?green:muted,2);text(s,r.x+29,r.y+259,c.checked?"Picked":"Select",c.checked?green:muted,2,104);}
+ }
+ int page=first/COVER_ROWS,n=pages(total,COVER_ROWS);
+ button(s,coverPrev,"< Prev",page?panel2:panel);button(s,coverList,"List");
+ button(s,coverDone,multi?"Continue ("+std::to_string(numSelected)+")":std::to_string(page+1)+"/"+std::to_string(n),multi?0x19534d:panel);
+ button(s,coverNext,"Next >",page+1<n?panel2:panel);
+ footer(s,"Point/D-pad   A: Select   B: List");
  if(px>=0&&py>=0)pointer(s,px,py);
 }
 struct Counts{unsigned success=0,failed=0,skipped=0,notRun=0;string title;};
@@ -207,14 +241,14 @@ inline void drawPage(Surface& s,const string& title,const string& sub,const vect
  footer(s,controls);
 }
 inline unsigned percent(unsigned done,unsigned total){return total?unsigned(std::min<uint64_t>(100,uint64_t(done)*100/total)):0;}
-inline void drawProgress(Surface& s,const string& title,const string& action,const string& item,unsigned done,unsigned total,unsigned success,unsigned failed,unsigned skipped,const string& warning=""){
+inline void drawProgress(Surface& s,const string& title,const string& action,const string& item,unsigned done,unsigned total,unsigned success,unsigned failed,unsigned skipped,const string& warning="",const string& units="games"){
  base(s,title,"Please keep your Wii powered on");
  text(s,32,117,action,blue,2);
  auto lines=wrap(item,576,3);
  for(int n=0;n<std::min<int>(2,lines.size());n++)text(s,32,151+n*30,lines[n],fg,3,576);
  if(total){
   unsigned pct=percent(done,total);s.rect({32,227,576,22},panel2);s.rect({32,227,int(576*pct/100),22},blue);
-  text(s,32,260,std::to_string(done)+" of "+std::to_string(total)+" games",muted,2);
+  text(s,32,260,std::to_string(done)+" of "+std::to_string(total)+" "+units,muted,2);
   string p=std::to_string(pct)+"%";text(s,608-width(p,2),260,p,fg,2);
  }else{text(s,32,233,"Working... ",muted,2);s.rect({32,259,576,5},panel2);}
  countCard(s,{32,303,184,91},"Successful",success,green);

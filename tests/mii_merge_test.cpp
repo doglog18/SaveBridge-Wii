@@ -27,6 +27,13 @@ int main(int argc,char** argv){
  for(unsigned i:{0,2,5})sameSlot(dst,i,merge.result,i);
  sameSlot(src,0,merge.result,3);sameSlot(src,1,merge.result,1);sameSlot(src,7,merge.result,7);
  assert(merge.result[8000]==0x11&&merge.result[DB_CORE+10]==0x11&&dbProblem(merge.result).empty());
+ std::set<unsigned> selected{0,4,5};auto subset=makeMiiPlan(src,dst,MiiMode::Merge,&selected);
+ assert(subset.selective&&subset.incoming==3&&subset.added==1&&subset.identical==1&&subset.conflicts==1&&subset.finalCount==4);
+ assert(subset.result[8000]==dst[8000]);sameSlot(src,0,subset.result,1);
+ assert(emptyMiiRecord(miiRecord(subset.result,7)));
+ std::set<unsigned> invalid{100};fails([&]{makeMiiPlan(src,dst,MiiMode::Merge,&invalid);});
+ invalid={3};fails([&]{makeMiiPlan(src,dst,MiiMode::Merge,&invalid);});
+ fails([&]{makeMiiPlan(src,dst,MiiMode::Replace,&selected);});
  auto repeat=makeMiiPlan(src,merge.result,MiiMode::Merge);assert(!repeat.added&&repeat.result==merge.result&&repeat.identical==4&&repeat.conflicts==2);
  auto full=blank();for(unsigned i=0;i<100;++i)putMii(full,i,"Full",0x80000100+i);finish(full);
  fails([&]{makeMiiPlan(src,full,MiiMode::Merge);});assert(countMiis(full)==100);
@@ -49,7 +56,10 @@ int main(int argc,char** argv){
  auto r=restoreBatch(plan);assert(r.complete&&loadNandDB()==merge.result&&loadDB(db)==src);
  plan=planBatch(root+"/import",MiiMode::Merge);assert(!plan.miiPlan.added);r=restoreBatch(plan);assert(r.complete&&loadNandDB()==merge.result);
  assert(loadDB(root+"/rollback/0001/RFL_DB.dat")==dst);
- fs::remove_all(d);
+ save(pathFor(DB),dst);
+ auto selectedPlan=makeMiiPlan(src,dst,MiiMode::Merge,&selected);
+ assert(restoreMii(db,MiiMode::Merge,&selectedPlan));assert(loadNandDB()==subset.result&&loadDB(db)==src);
+  fs::remove_all(d);
  if(argc==3){
   auto first=loadDB(argv[1]),second=loadDB(argv[2]);auto p=makeMiiPlan(first,second,MiiMode::Merge);
   assert(dbProblem(p.result).empty()&&p.finalCount==p.installed+p.added);

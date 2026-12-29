@@ -15,7 +15,7 @@ static void dump(const std::string& path,const std::vector<uint32_t>& fb,int w,i
 }
 int main(int argc,char** argv){
  assert(tile(0).contains(32,108)&&!tile(0).contains(314,108));
- for(int i=0;i<7;i++){auto r=tile(i);assert(hit(true,7,0,r.x+5,r.y+5)==i);}
+ for(int i=0;i<8;i++){auto r=tile(i);assert(hit(true,8,0,r.x+5,r.y+5)==i);}
  assert(hit(true,7,0,630,400)==-1);
  for(int i=0;i<15;i++){auto r=row(i%LIST_ROWS);assert(hit(false,15,i/LIST_ROWS,r.x+5,r.y+5)==i);}
  assert(hit(false,15,2,row(1).x,row(1).y)==-1);
@@ -23,6 +23,7 @@ int main(int argc,char** argv){
  assert(moveSelection(1,7,true,1,0)==1);
  assert(moveSelection(4,7,true,0,1)==6);
  assert(moveSelection(5,7,true,0,1)==5);
+ assert(moveSelection(5,8,true,0,1)==7);
  assert(moveSelection(0,15,false,0,-1)==14);
  assert(moveSelection(0,15,false,1,0)==7);
  assert(pages(0)==1&&pages(15)==3&&percent(16,25)==64&&percent(100,25)==100&&percent(1,0)==0);
@@ -30,21 +31,24 @@ int main(int argc,char** argv){
  assert(counts.size()==2&&counts[0].title=="Game archives"&&counts[0].success==12&&counts[0].failed==3&&counts[0].skipped==4&&counts[0].notRun==5&&counts[1].success==1);
  assert(parseCounts("Fake results:\nSuccessful: -1\nFailed: a\n").empty());
  for(auto& line:wrap("A deliberately long verification warning with many words and paths. "+std::string(200,'Z')))assert(width(line,2)<=544);
- const std::vector<string> items={"Back Up Miis & Game Saves","Restore Miis & Game Saves","Game Save Manager","Mii Manager","Browse Backups","Tools & Diagnostics","Exit"};
+ const std::vector<string> items={"Back Up Miis & Game Saves","Restore Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit"};
  for(int h:{480,576,240}){
   int w=640,stride=w/2;constexpr uint32_t guard=0xabcdef01;std::vector<uint32_t> fb(stride*h+32,guard);
   Surface sf{fb.data()+16,w,h,stride};
-  drawMenu(sf,"Main menu",items,"v0.4.0 Beta | usb: Ready | Restore enabled",1,true,345,158);
+  drawMenu(sf,"Main menu",items,"v0.4.1 Beta | usb: Ready | Restore enabled",1,true,345,158,"24.8 GiB free / 32.0 GiB",22);
   assert(fb.front()==guard&&fb[15]==guard&&fb[fb.size()-16]==guard);
   sf.rect({-100,-100,120,120},white);sf.rect({630,470,100,100},red);
   assert(fb[15]==guard&&fb[fb.size()-16]==guard);
   if(h==480&&argc>1){
    // PPM render from the exact Wii framebuffer renderer. Host inspection only.
    std::vector<uint32_t> plain(fb.begin()+16,fb.end()-16);
-   drawMenu(sf,"Main menu",items,"v0.4.0 Beta | usb: Ready | Restore enabled",0,true);
+   drawMenu(sf,"Main menu",items,"v0.4.1 Beta | usb: Ready | Restore enabled",0,true,-1,-1,"24.8 GiB free / 32.0 GiB",22);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/dashboard.ppm",plain,w,h,stride);
    drawMenu(sf,"Browse backup games",{"Snapshot details","Animal Crossing: City Folk [RUUE]","Mario Kart Wii [RMCE]","New Super Mario Bros. Wii [SMNE]","Super Mario Galaxy 2 [SB4E]","Wii Sports [RSPE]","Wii Sports Resort [RZTE]","Zelda [RZDE]"},"8 game archives | Miis: 25",2,false,300,206);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/browser.ppm",plain,w,h,stride);
+   vector<CoverCard> cards={{"Mario Kart Wii","RMCE",true,0,0,{}},{"Wii Sports","RSPE",false,0,0,{}},{"Wii Sports Resort","RZTE",true,0,0,{}},{"Animal Crossing: City Folk","RUUE",false,0,0,{}}};
+   drawCoverGrid(sf,"Select games to restore",cards,0,8,0,true,2,80,160);
+   plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/covers.ppm",plain,w,h,stride);
    drawProgress(sf,"Back Up Miis & Game Saves","Backing up","Mario Kart Wii [RMCE]",16,25,16,0,0);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/progress.ppm",plain,w,h,stride);
    drawResults(sf,"Restore results",counts[0],0,2,true,true,true,"Review skipped or failed items in details.");

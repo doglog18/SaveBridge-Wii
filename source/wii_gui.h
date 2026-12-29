@@ -16,7 +16,7 @@ class WiiUI {
  bool enabled=false,showing=false;
  int px=-1,py=-1,lastX=-1,lastY=-1;
  bool irValid=false,pointerActive=false,remoteKey=false,irConfigured=false;
- string operationTitle,action,item,warning;
+ string operationTitle,action,item,warning,units="games";
  unsigned done=0,total=0,success=0,failed=0,skipped=0;
 public:
  bool active()const{return enabled;}
@@ -43,16 +43,16 @@ public:
  void consoleView(){if(enabled&&showing){VIDEO_SetNextFramebuffer(console);VIDEO_Flush();VIDEO_WaitVSync();showing=false;}}
  void begin(const string& title){
   if(!enabled)return;
-  operationTitle=title;action="Preparing";item="";warning.clear();done=total=success=failed=skipped=0;
+  operationTitle=title;action="Preparing";units="games";item="";warning.clear();done=total=success=failed=skipped=0;
   renderProgress();
  }
  void stage(const string& label){
   if(!enabled)return;
   action=label;item.clear();renderProgress();
  }
- void scan(const string& a,unsigned index,unsigned n,const string& t){
+ void scan(const string& a,unsigned index,unsigned n,const string& t,const string& unit="games"){
   if(!enabled)return;
-  action=a;item=t;total=n;done=index?index-1:0;renderProgress();
+  action=a;item=t;units=unit;total=n;done=index?index-1:0;renderProgress();
  }
  void counts(unsigned good,unsigned bad,unsigned skip){
   if(!enabled)return;
@@ -60,7 +60,7 @@ public:
   done=std::min(total,good+bad+skip);renderProgress();
  }
  void warn(const string& msg){if(enabled){warning=msg;renderProgress();}}
- void renderProgress(){frame([&](Surface& s){drawProgress(s,operationTitle,action,item,done,total,success,failed,skipped,warning);});}
+ void renderProgress(){frame([&](Surface& s){drawProgress(s,operationTitle,action,item,done,total,success,failed,skipped,warning,units);});}
  bool pollPointer(){
   if(!enabled)return false;
   // The first remote may connect after initialization or reconnect later.

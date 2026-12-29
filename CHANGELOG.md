@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.4.1 Beta — Backup Management and Artwork Update
+
+- Snapshot dates, contents and sizes; selected-volume storage information and dashboard free-space bar.
+- Independent archive and sidecar integrity checks with result cards and reports, including full-file Mii checks when the original report exists.
+- Selected-game backup/restore; selective Mii merge retains destination slots and original IDs.
+- Dedicated verified rollback manager for existing saves and full Mii database, separate NAND confirmation and new rollback copies.
+- Optional local PNG cover grid with ID matching, bounded decoding and no bundled or downloaded game artwork.
+- No compression or archive format changes. Physical Wii testing pending for v0.4.1.
+
 ## v0.4.0 Beta — Dashboard and Wii Remote Update
 
 - New original graphical dashboard and paginated browser, with Wii Remote IR pointing, D-pad and GameCube button navigation, and selection rumble.

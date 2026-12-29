@@ -8,7 +8,11 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 
 ## Features
 
-- Graphical dashboard, Wii Remote pointing and button navigation, live progress bars, and clear result cards.
+- Graphical dashboard, Wii Remote pointing and button navigation, live progress bars, clear result cards, and selected-volume free space.
+- Manage backups by date, size, game/Mii count, and individual archive details; independently verify archive and metadata integrity.
+- Back up or restore multiple selected games as one batch; selectively merge individual Miis without changing destination-only Miis.
+- Dedicated rollback manager to verify saved rollback archives and restore an existing game or the Mii database, with separate confirmation.
+- Optional offline PNG cover grid using locally supplied artwork; no covers bundled or downloaded.
 - Back up or restore Miis and all supported game saves in one workflow, with a preflight review.
 - Back up, restore or browse individual game saves and Miis.
 - Game names from installed/archived save banners, with an offline title database and ID fallback. Individual game lists are sorted alphabetically; original title IDs stay visible.
@@ -37,13 +41,26 @@ The executable should be at `apps/savebridge_wii/boot.dol`. Existing installatio
 
 ### Game names and reports
 
-Choose **Game Save Manager → Back up a game / Restore a game / Browse installed saves** or **Browse Backups** on the dashboard. SaveBridge reads the name field of each existing Wii save's `banner.bin` (including inside old `.sbw` archives), then uses a curated built-in database of common disc games if the banner is missing, generic or unsupported by the Wii console font. Unknown titles remain selectable by their ID. Only the display changes: title IDs, archive names, metadata and the SBW1 format are unchanged. You do not need to re-back up an existing archive.
+Choose **Game Save Manager → Back up a game / Restore a game / Browse installed saves** or **Manage Backups → Browse snapshots → Browse game saves** on the dashboard. SaveBridge reads the name field of each existing Wii save's `banner.bin` (including inside old `.sbw` archives), then uses a curated built-in database of common disc games if the banner is missing, generic or unsupported by the Wii console font. Unknown titles remain selectable by their ID. Only the display changes: title IDs, archive names, metadata and the SBW1 format are unchanged. You do not need to re-back up an existing archive.
 
 An optional offline `savebridge/titles.txt` can extend the title database. Use ASCII lines such as `RMCE01 = Mario Kart Wii` (a four-character ID also works). The first four characters identify the save; the first matching entry wins. Up to 5,000 entries, 4 MiB total, and 80 printable ASCII characters per name are supported. GameTDB-style exports can be used after filtering unsupported characters. The built-in list covers common games, not the full Wii catalog. No network access is needed. Custom games and region variants without a readable banner or matching database row fall back to the original ID.
 
 Browsing is a read-only preview, not CRC validation. Select a backup game to see its full original title ID, filename and name source. Always run preflight before restores. The displayed name never supplies a NAND path, UID or authorization.
 
 Final result cards stay on screen. Use Left/Right to switch outcome groups (games, Miis, ownership and disc listings); A opens the detailed report, D-pad changes its pages, and B returns. The top counts distinguish verified successes (including unchanged identical restores), failed items, known unsupported skips and items not attempted after a stop. Mii database results count the database as one item; individual Mii merge statistics are in the existing plan details. Optional disc-listing and ownership metadata outcomes are separate from the game-save outcome. An unexpected restore failure still stops the batch. A completed scan can contain warnings/skips; completion is not a claim that every item was restored. Complete text reports and named per-item details are saved under `savebridge/reports/` when storage remains writable. The listing-recovery journal's machine-readable records still use the original title IDs.
+
+### Backup manager (v0.4.1)
+
+- **Manage Backups → Browse snapshots**: select a backup or import and see game/Mii counts and total top-level file size. Snapshot details show the latest file modification time and number of files. Individual archive details show its name, ID, byte size and modified time. The dates are filesystem timestamps from the original or copied storage, not guaranteed creation times. Old archives require no migration.
+- **Verify Backups**: scan a snapshot independently of destination NAND eligibility. SaveBridge validates each SBW1 archive's complete CRC, structure, safe paths and filename identity, and present ownership/disc sidecars against the matching verified archive. Missing optional metadata is a skip; invalid or orphan sidecars and unfinished .part files fail. For Miis, the main database CRC is checked; the full-file CRC in the original .validation.txt backup report is also checked when present. Without that report, a main-CRC-only warning is shown. CRC is not cryptographic authentication; this scan cannot detect a whole archive that has disappeared from a folder with no manifest. Text reports are written only to SD/USB, never NAND. Use the separate restore preflight before writing.
+- **Game Save Manager → Back up selected games / Restore selected games**: A toggles an individual item, Select all/Clear all is optional, Continue proceeds to review. No Mii or unselected save is included. The existing batch engine rechecks the selected title states and archives and stops on unexpected failures.
+- **Mii Manager → Restore selected Miis**: choose by name and original slot. Only selected records are eligible to merge, existing occupied slots and IDs stay unchanged, and duplicate/conflicting IDs retain destination data. Unselected source Miis and Parade data are not imported. Confirmed source and installed database bytes are rechecked before the normal verified NAND transaction.
+- **Manage Backups → Rollback Manager**: browse numbered rollback snapshots, verify them, and explicitly restore one existing initialized game or the full Mii database. This creates another verified rollback backup before replacement. A Mii rollback requires the original full-file CRC report. This is not a full NAND undo, title installer or listing reversal; it does not remove newly created titles or restore missing content. A verified full NAND backup and recovery method are required before confirming. Never use ordinary rollback if a NAND staging/recovery path is active.
+- **Manage Backups → Storage information**: selected storage capacity, free and used space, when the mounted filesystem exposes those values. The dashboard also shows the free-space summary and usage bar.
+
+### Local cover artwork
+
+Use the list **Cover grid** entry in game backup, restore, browsing or multi-selection menus. Covers are optional display data only. Copy your own PNG covers into `savebridge/covers/` on the selected device (for example `RMCE.png` or `RMCE01.png`). SaveBridge also checks common local `images/`, `images/2D/`, `images/3D/`, `covers/`, `config/images/` and `apps/usbloader_gx/images/` folders on that same partition. It prefers an exact four-character game code (including region), otherwise accepts one unambiguous six-character match in the folder. It cannot infer the two publisher characters from a save title ID. Missing, invalid or ambiguous images use the built-in placeholder. PNG inputs are limited to 2 MiB and 614,400 pixels, with a maximum width/height of 1024; only page-sized thumbnail caches are kept. No covers are included with this program, and nothing is downloaded. Return to list view with B or the List view button; multi-select choices are preserved. D-pad-only users can return to the list and choose Continue.
 
 ### Mii restore modes
 
@@ -74,21 +91,21 @@ A missing or unsupported listing may still require the game's first launch. On o
 | `savebridge/import/` | Explicit import source |
 | `savebridge/rollback/NNNN/` | Verified original data before replacements |
 | `savebridge/reports/NNNN/` | Preflight and operation reports; restore journal |
-| `savebridge/diagnostics_v0400.txt` | Session diagnostics |
+| `savebridge/diagnostics_v0401.txt` | Session diagnostics |
 
 Point the Wii Remote at dashboard tiles and list rows, then press **A** to select (a brief rumble confirms selection). The D-pad also works without a sensor bar: Up/Down moves through rows, Left/Right switches pages; PLUS/MINUS can also change list pages. **B** goes back/cancels; **HOME** exits from menus. A GameCube controller in port 1 supports D-pad, A, B, R (PLUS), and START (HOME). Pointer input is never sufficient to approve NAND writes: read every confirmation page and press PLUS (GameCube R) on the final page. Long operations must finish normally.
 
-The graphical UI uses a safe-area 640×480 layout scaled to the active video mode. Ordinary low-level messages stay on the diagnostic console and existing detailed logs instead of scrolling over the progress screen. Browse Backups shows the selected snapshot's game archive count and the number of valid Miis when its database is readable. Counts and names are previews, not integrity verification.
+The graphical UI uses a safe-area 640×480 layout scaled to the active video mode. Ordinary low-level messages stay on the diagnostic console and existing detailed logs instead of scrolling over the progress screen. Manage Backups shows the selected snapshot's game archive count, number of named Miis in a valid database, top-level file sizes, and modification dates. Counts and names are previews, not integrity verification.
 
 If a display or pointing problem occurs, use the D-pad or the legacy text interface: add `<arguments><arg>--text-ui</arg></arguments>` inside the app's `<app>` element in `meta.xml`, then relaunch. The app automatically falls back to the console if graphical framebuffer allocation fails.
 
 ## Hardware validation
 
-The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. **The v0.4.0 graphical build has not yet been validated on physical hardware.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
+The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. **The v0.4.1 backup-management build has not yet been validated on physical hardware.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
 
 ## Build from source
 
-Install the devkitPro Wii development toolchain (devkitPPC, libogc, libfat and Wii tools). Set `DEVKITPRO` to the installation directory, then:
+Install the devkitPro Wii development toolchain (devkitPPC, libogc, libfat, Wii tools, ppc-libpng and ppc-zlib). Set `DEVKITPRO` to the installation directory, then:
 
 ```sh
 export DEVKITPRO=/opt/devkitpro
@@ -99,7 +116,7 @@ The result is `apps/savebridge_wii/boot.dol`. Optional recovery utilities can be
 
 ### Host tests
 
-On Linux or WSL with Python 3 and a C++17 compiler (12 public suites, including the graphical layout and controller hit-test suite):
+On Linux or WSL with Python 3, a C++17 compiler, pkg-config and libpng-dev (14 public synthetic suites, including backup manager and cover tests):
 
 ```sh
 bash tests/run_host_tests.sh
@@ -118,6 +135,6 @@ Tests use a mocked ISFS implementation and synthetic fixture data. Never attempt
 
 ## License and credits
 
-Original project code: MIT, see [LICENSE](LICENSE). Preserve the third-party notices in [LICENSE.libpatcher](LICENSE.libpatcher) and [LICENSE.libogc](LICENSE.libogc). Thanks to Wii homebrew developers, the devkitPro/libogc contributors, WiiLink24 Developers for libpatcher, and contributors documenting Wii title metadata and IOS behavior. See [CREDITS.md](CREDITS.md).
+Original project code: MIT, see [LICENSE](LICENSE). Preserve the third-party notices in [LICENSE.libpatcher](LICENSE.libpatcher), [LICENSE.libogc](LICENSE.libogc), [LICENSE.libpng](LICENSE.libpng) and [LICENSE.zlib](LICENSE.zlib). Thanks to Wii homebrew developers, the devkitPro/libogc contributors, WiiLink24 Developers for libpatcher, and contributors documenting Wii title metadata and IOS behavior. See [CREDITS.md](CREDITS.md).
 
 This project is independently developed and is not affiliated with Nintendo or the SaveMii project.
