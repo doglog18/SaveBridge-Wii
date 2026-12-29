@@ -16,4 +16,6 @@ Extract the ZIP to the root of FAT32 SD or USB; replace only `apps/savebridge_wi
 
 ## Tested download
 
-The release asset is the exact test ZIP; it was built from commit `e1f4d2f6f5aa8918981fda06a1071abd59462f43`. Its embedded documentation predates the tester's confirmation.\n\nSHA-256: `c8b631caa80ee177968ea6003ba72373ae0411f2d5e0bde2307483f6a47e219e`\n
+The release asset is the exact test ZIP; it was built from commit `e1f4d2f6f5aa8918981fda06a1071abd59462f43`. Its embedded documentation predates the tester's confirmation.
+
+SHA-256: `c8b631caa80ee177968ea6003ba72373ae0411f2d5e0bde2307483f6a47e219e`
