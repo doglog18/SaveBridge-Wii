@@ -2,9 +2,9 @@
 <app version="1">
   <name>SaveBridge Wii</name>
   <coder>OpenAI</coder>
-  <version>0.3.2-game-names-beta</version>
+  <version>0.4.0-beta</version>
   <release_date>20261229000000</release_date>
-  <short_description>Game names, verified saves and clear results</short_description>
-  <long_description>Browse games by name and view successful, failed, skipped and unfinished task counts. Choose Replace or Merge for Miis, including bulk migration. Merge preserves existing slots and original IDs. Streamlined menus and faster verified game save restore. Original disc TMD metadata including empty signature fields; verified rollback copies. Bulk migration and automatic missing disc listing metadata. Make a full NAND backup first.</long_description>
+  <short_description>Miis &amp; game saves with a new graphical dashboard</short_description>
+  <long_description>Back up or restore Miis and game saves. Browse game names, use Wii Remote pointing or D-pad, and view live progress plus clear successful, failed, skipped and not-attempted counts. Preserve existing snapshots and original IDs. Classic text UI available with --text-ui. Experimental real NAND writes: verified full NAND backup and working recovery required before restoring.</long_description>
   <ahb_access/>
 </app>

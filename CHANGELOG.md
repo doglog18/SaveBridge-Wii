@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0 Beta — Dashboard and Wii Remote Update
+
+- New original graphical dashboard and paginated browser, with Wii Remote IR pointing, D-pad and GameCube button navigation, and selection rumble.
+- Renamed combined actions to **Miis & Game Saves**; promoted Browse Backups to the dashboard with archive and Mii counts.
+- Quiet progress with current game, bar and live counters; distinct result cards with detailed reports on demand.
+- Separate button-only PLUS/R NAND confirmation retained, along with the original restore engine, archive formats, validation and rollback.
+- Classic text UI available with `--text-ui`; host rendering and navigation tests added. Physical Wii testing pending.
+
 ## v0.3.2 Beta — Game Name and Results Update
 
 - Resolve names from installed and archived Wii save banners, with a curated offline ID database, optional user-supplied title list, and unknown-ID fallback.

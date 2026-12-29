@@ -7,7 +7,7 @@ python3 tests/generate_fixtures.py "$work/fixtures"
 db="$work/fixtures/fixture.dat"
 archives=("$work/fixtures/0001000052535045.sbw" "$work/fixtures/00010000525a5045.sbw" "$work/fixtures/00010000525a5445.sbw" "$work/fixtures/00010000534a4f45.sbw")
 passed=0
-for test in test bulk_test creation_test performance_test listing_recovery_test listing_guard_test audit_test storage_scan_test setattr_patch_test mii_merge_test game_names_test; do
+for test in test bulk_test creation_test performance_test listing_recovery_test listing_guard_test audit_test storage_scan_test setattr_patch_test mii_merge_test game_names_test gui_layout_test; do
     "${CXX:-g++}" -std=c++17 -O2 "tests/$test.cpp" -o "$work/$test"
     args=()
     case "$test" in
