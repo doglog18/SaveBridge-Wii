@@ -31,5 +31,10 @@ int main(){
  drawCoverGrid(sf,"Choose games",cards,0,2,0,true,1,64,150);
  assert(fb[15]==guard&&fb[fb.size()-16]==guard);
  assert(coverHit(2,0,40,120)==0&&coverHit(2,0,180,120)==1&&coverHit(2,0,330,120)==-1);
+ for(unsigned i=0;i<6;i++)cards.push_back({"Synthetic cover "+std::to_string(i),"TEST",false,art.w,art.h,art.rgb});
+ drawCoverGrid(sf,"Eight games",cards,0,10,7,true,1,coverTile(7).x+3,coverTile(7).y+3);
+ assert(coverHit(10,0,coverTile(7).x+3,coverTile(7).y+3)==7);
+ assert(coverHit(10,1,coverTile(2).x+3,coverTile(2).y+3)==-1);
+ assert(fb[15]==guard&&fb[fb.size()-16]==guard);
  fs::remove_all(dir);std::cout<<"Cover matching, bounded PNG decoding, missing/ambiguous fallback, grid render and hit testing PASS\n";
 }

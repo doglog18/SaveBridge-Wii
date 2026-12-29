@@ -267,7 +267,7 @@ static void storageProbe(const string& device){
  string p=join(root,"storage_test.txt");
  // Never overwrite an existing test, so every run proves a new write.
  for(unsigned i=1;exists(p);i++){if(i>9999)die("Too many storage test files");p=join(root,"storage_test_"+std::to_string(i)+".txt");}
- string msg="SaveBridge Wii v0.4.1 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
+ string msg="SaveBridge Wii v0.4.2 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
  progress("TEST 2/5: open "+p+" for creation");
  {FatFile f(p,"wb");progress("TEST 3/5: write test bytes");f.write(msg.data(),msg.size());progress("TEST 3/5: close/flush test file");f.close();}
  progress("TEST 4/5: reopen and verify bytes");
@@ -1429,7 +1429,7 @@ static void header(const string& s){clear();guiTitle=s;guiNotes.clear();gui.begi
 #elif defined(LISTING_RECOVERY_APP)
  printf(" SaveBridge Listing Test 0.3.1  |  %s\n",s.c_str());
 #else
- printf(" SaveBridge Wii 0.4.1  |  %s\n",s.c_str());
+ printf(" SaveBridge Wii 0.4.2  |  %s\n",s.c_str());
 #endif
  printf(" --------------------------------------------------------\n\n");}
 static void waitReturn(){
@@ -1894,8 +1894,8 @@ static void prepareOutput(const string& device){
  if(outputReady)return;
  if(device.rfind("usb",0)==0)usbWritesAllowed=true;
  for(auto& folder:vector<string>{root,join(root,"import"),join(root,"backups"),join(root,"rollback")})mk(folder);
- logPath=join(root,"diagnostics_v0401.txt");
- logLine("---- SaveBridge 0.4.1 session ----");logLine(detectionLog);
+ logPath=join(root,"diagnostics_v0402.txt");
+ logLine("---- SaveBridge 0.4.2 session ----");logLine(detectionLog);
  logLine("Mounted device "+device+"; root "+root+"; IOS "+std::to_string(IOS_GetVersion())+"; NAND access "+(canRestore?"enabled":"not enabled"));
  if(externalIoFault)die("Storage initialization failed");
  outputReady=true;
@@ -1933,70 +1933,97 @@ static vector<string> coverDirectories(){
 }
 // Cover tiles and list view share the same index into the immutable game
 // vector. Cover file filenames never supply title IDs or restore paths.
-static int coverGamePicker(const string& title,const vector<NamedGame>& games,int initial,std::set<string>* selected=nullptr){
+static int coverGamePicker(const string& title,const vector<NamedGame>& games,int& cursor,std::set<string>* selected=nullptr){
  if(games.empty())return -1;
- int sel=std::clamp(initial,0,int(games.size())-1),loadedPage=-1;
+ sbwgui::CoverFocus focus{std::clamp(cursor,0,int(games.size())-1),-1};
+ int loadedPage=-1;
  auto dirs=coverDirectories();vector<sbwgui::CoverCard> cards;gui.useButtons();
+ bool multi=selected!=nullptr;
  for(;;){
-  int page=sel/sbwgui::COVER_ROWS,first=page*sbwgui::COVER_ROWS;
+  cursor=focus.selected;
+  int page=focus.selected/sbwgui::COVER_PER_PAGE,first=page*sbwgui::COVER_PER_PAGE;
   if(page!=loadedPage){
    cards.clear();
-   for(int i=first;i<std::min<int>(games.size(),first+sbwgui::COVER_ROWS);i++){
+   for(int i=first;i<std::min<int>(games.size(),first+sbwgui::COVER_PER_PAGE);i++){
     const auto& g=games[i];auto code=sbwnames::gameCode(g.id);
     sbwart::Cover art;
-    if(g.id.substr(0,8)=="00010000"&&!externalIoFault)art=sbwart::load(dirs,code);
-    cards.push_back({g.name,code.empty()?g.id:code,false,art.w,art.h,std::move(art.rgb)});
+    if(quit||externalIoFault)break;
+    if(g.id.substr(0,8)=="00010000")art=sbwart::load(dirs,code);
+    cards.push_back({g.name,code.empty()||g.id.substr(0,8)!="00010000"?g.id:code,false,art.w,art.h,std::move(art.rgb)});
    }
    loadedPage=page;
   }
   if(externalIoFault)die("Storage I/O fault while reading covers");
+  if(quit)return -1;
   if(selected)for(unsigned j=0;j<cards.size();j++)cards[j].checked=selected->count(games[first+j].id);
-  gui.frame([&](sbwgui::Surface& sf){sbwgui::drawCoverGrid(sf,title,cards,first,games.size(),sel,selected!=nullptr,selected?selected->size():0,gui.x(),gui.y());});
-  auto k=key(true,true);int hit=gui.pointing()?sbwgui::coverHit(games.size(),page,gui.x(),gui.y()):-1;
-  if(k==POINTER){if(hit>=0)sel=hit;continue;}
+  unsigned picked=multi?selected->size():0;
+  gui.frame([&](sbwgui::Surface& sf){sbwgui::drawCoverGrid(sf,title,cards,first,games.size(),focus.selected,multi,picked,gui.x(),gui.y(),focus.control);});
+  auto k=key(true,true);
+  int hit=gui.pointing()?sbwgui::coverHit(games.size(),page,gui.x(),gui.y()):-1;
+  int ctrl=gui.pointing()?sbwgui::coverControlHit(games.size(),page,gui.x(),gui.y(),multi,picked!=0):-1;
+  if(k==POINTER){if(hit>=0){focus={hit,-1};}else if(ctrl>=0)focus.control=ctrl;continue;}
   if(k==HOME){quit=true;return -1;}
   if(k==B)return -1;
   if(k==A){
    if(gui.pointing()){
-    if(hit<0){
-     if(sbwgui::coverList.contains(gui.x(),gui.y()))return -2;
-     if(selected&&sbwgui::coverDone.contains(gui.x(),gui.y())&&!selected->empty())return -3;
-     if(sbwgui::coverPrev.contains(gui.x(),gui.y()))sel=std::max(0,sel-sbwgui::COVER_ROWS);
-     else if(sbwgui::coverNext.contains(gui.x(),gui.y()))sel=std::min(int(games.size())-1,sel+sbwgui::COVER_ROWS);
-     continue;
-    }
-    sel=hit;
+    if(hit>=0)focus={hit,-1};
+    else if(ctrl>=0)focus.control=ctrl;
+    else continue; // No selection over the gaps or disabled buttons.
    }
-   gui.feedback();if(!selected)return sel;
-   auto& id=games[sel].id;if(!selected->erase(id))selected->insert(id);
+   if(focus.control>=0){
+    if(!sbwgui::coverControlEnabled(focus.control,page,games.size(),multi,picked!=0))continue;
+    gui.feedback();
+    if(focus.control==1){cursor=focus.selected;return -2;}
+    if(focus.control==2){cursor=focus.selected;return -3;}
+    focus.selected=sbwgui::coverPageSelection(focus.selected,games.size(),focus.control==0?-1:1);
+    focus.control=-1;continue;
+   }
+   gui.feedback();cursor=focus.selected;if(!multi)return focus.selected;
+   auto& id=games[focus.selected].id;if(!selected->erase(id))selected->insert(id);
    continue;
   }
-  if(k==LEFT)sel=std::max(0,sel-1);
-  if(k==RIGHT)sel=std::min(int(games.size())-1,sel+1);
-  if(k==UP||k==MINUS)sel=std::max(0,sel-sbwgui::COVER_ROWS);
-  if(k==DOWN||k==PLUS)sel=std::min(int(games.size())-1,sel+sbwgui::COVER_ROWS);
-  // D-pad-only users can access list view and Continue with the ordinary
-  // menu: B returns to list view, with selected IDs retained.
+  if(k==MINUS||k==PLUS){
+   gui.useButtons();focus.selected=sbwgui::coverPageSelection(focus.selected,games.size(),k==MINUS?-1:1);focus.control=-1;continue;
+  }
+  if(k==LEFT||k==RIGHT||k==UP||k==DOWN)
+   focus=sbwgui::moveCoverFocus(focus,games.size(),k==LEFT?-1:k==RIGHT?1:0,k==UP?-1:k==DOWN?1:0,multi,picked!=0);
  }
 }
-static int chooseGame(const string& title,const vector<NamedGame>& games){
+static int chooseGame(const string& title,const vector<NamedGame>& games,int* remembered=nullptr){
  if(games.empty())die("No matching games");
- if(!gui.active())return menu(title,gameMenuLabels(games));
- int initial=0;
+ int cursor=remembered?std::clamp(*remembered,0,int(games.size())-1):0;
+ if(!gui.active()){
+  int n=menu(title,gameMenuLabels(games),"",cursor);if(n>=0&&remembered)*remembered=n;return n;
+ }
+ // Graphical mode always starts on the cover grid. List is optional and
+ // preserves the focused title, without any change to archive selection.
+ bool grid=true;
  for(;;){
-  auto labels=gameMenuLabels(games);labels.insert(labels.begin(),"Cover grid");
-  int k=menu(title,labels,"Select by name or open cover grid",initial);
-  if(k<0)return -1;
-  if(k>0)return k-1;
-  k=coverGamePicker(title,games,0);
-  if(k>=0)return k;
-  if(quit)return -1;
+  if(grid){
+   int k=coverGamePicker(title,games,cursor);
+   if(k>=0){if(remembered)*remembered=k;return k;}
+   if(k!=-2||quit)return -1;
+   grid=false;
+  }else{
+   auto labels=gameMenuLabels(games);labels.insert(labels.begin(),"Cover grid");
+   int k=menu(title,labels,"Select by name or return to cover grid",cursor+1);
+   if(k<0)return -1;
+   if(k>0){if(remembered)*remembered=k-1;return k-1;}
+   grid=true;
+  }
  }
 }
 static std::set<string> chooseGames(const string& title,const vector<NamedGame>& games){
  if(games.empty())die("No matching games");
- std::set<string> selected;int initial=3;auto labels=gameMenuLabels(games);
+ std::set<string> selected;int cursor=0,initial=gui.active()?3:2;auto labels=gameMenuLabels(games);bool grid=gui.active();
  for(;;){
+  if(grid){
+   int result=coverGamePicker(title,games,cursor,&selected);
+   if(quit||result==-1)return {};
+   if(result==-3&&!selected.empty())return selected;
+   if(result!=-2)return {};
+   grid=false;initial=cursor+3;
+  }
   vector<string> choices={"Continue ("+std::to_string(selected.size())+" selected)",selected.size()==games.size()?"Clear all":"Select all"};
   if(gui.active())choices.push_back("Cover grid");
   int offset=choices.size();
@@ -2007,13 +2034,8 @@ static std::set<string> chooseGames(const string& title,const vector<NamedGame>&
   initial=k;
   if(k==0){if(!selected.empty())return selected;continue;}
   if(k==1){if(selected.size()==games.size())selected.clear();else for(auto& g:games)selected.insert(g.id);continue;}
-  if(gui.active()&&k==2){
-   int result=coverGamePicker(title,games,0,&selected);
-   if(quit)return {};
-   if(result==-3&&!selected.empty())return selected;
-   continue;
-  }
-  const auto& id=games[k-offset].id;if(!selected.erase(id))selected.insert(id);
+  if(gui.active()&&k==2){grid=true;continue;}
+  cursor=k-offset;const auto& id=games[cursor].id;if(!selected.erase(id))selected.insert(id);
  }
 }
 static string chooseArchive(const string& src,const string& title,bool discOnly=false){
@@ -2191,8 +2213,9 @@ static void verifySource(const string& device,const string& src){
 static void browseSnapshotGames(const string& src){
  header("Reading backup game names");auto games=namedArchiveGames(src);
  if(games.empty()){header("Backup details");progress("No game archives in this snapshot.");waitReturn();return;}
+ int last=0;
  for(;;){
-  int i=chooseGame("Browse backup games",games);
+  int i=chooseGame("Browse backup games",games,&last);
   if(i<0)return;
   auto& g=games[i];header("Backup game details");progress(sbwnames::fullLabel(g.id,g.banner));
   progress("Archive: "+g.path);struct stat st{};if(!stat(g.path.c_str(),&st)){progress("Size: "+sizeLabel(st.st_size));progress("Modified: "+dateLabel(st.st_mtime));}
@@ -2321,7 +2344,7 @@ int main(int argc,char** argv){
 #elif defined(LISTING_RECOVERY_APP)
  printf("SaveBridge Listing Test 0.3.1 - TMD-only recovery\n");
 #else
- printf("SaveBridge Wii 0.4.1 - initializing IOS access...\n");
+ printf("SaveBridge Wii 0.4.2 - initializing IOS access...\n");
 #endif
  fflush(stdout);
  // IMPORTANT: patch_ahbprot_reset() calls IOS_ReloadIOS(). Any live USB
@@ -2443,7 +2466,7 @@ int main(int argc,char** argv){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
     dashboardUsage=sp.known&&sp.total?int((sp.total-sp.free)*100.0/sp.total):-1;
-    string status="v0.4.1 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
+    string status="v0.4.2 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
     if(!gui.active())status+=" | "+dashboardSpace;
     int i=menu("Main menu",options,status,last);
     if(i<0||i==7)break;

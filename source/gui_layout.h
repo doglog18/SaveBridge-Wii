@@ -166,33 +166,88 @@ inline void drawMenu(Surface& s,const string& title,const vector<string>& items,
  footer(s,"Point/D-pad   A: Select   B: Back   HOME: Exit");
  if(px>=0&&py>=0)pointer(s,px,py);
 }
-constexpr int COVER_ROWS=4;
-inline Rect coverTile(int i){return {32+i*146,108,138,280};}
+constexpr int COVER_COLS=4,COVER_ROWS=2,COVER_PER_PAGE=COVER_COLS*COVER_ROWS;
+inline Rect coverTile(int i){return {32+(i%COVER_COLS)*146,99+(i/COVER_COLS)*154,138,148};}
 inline int coverHit(int count,int page,int x,int y){
- for(int i=0;i<COVER_ROWS;i++){int n=page*COVER_ROWS+i;if(n<count&&coverTile(i).contains(x,y))return n;}
+ for(int i=0;i<COVER_PER_PAGE;i++){int n=page*COVER_PER_PAGE+i;if(n<count&&coverTile(i).contains(x,y))return n;}
  return -1;
 }
 constexpr Rect coverPrev{32,407,104,34},coverList{146,407,108,34},coverDone{264,407,224,34},coverNext{500,407,108,34};
-struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;};
-inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>& cards,int first,int total,int selected,bool multi,unsigned numSelected,int px=-1,int py=-1){
- base(s,title,multi?std::to_string(numSelected)+" selected | A: Toggle game":"Choose a game | Local cover artwork");
- for(int i=0;i<(int)cards.size()&&i<COVER_ROWS;i++){
-  auto r=coverTile(i);auto& c=cards[i];s.rect(r,panel);if(first+i==selected)s.frame(r,blue,3);
-  s.rect({r.x+12,r.y+12,114,160},panel2);
-  if(c.w>0&&c.h>0&&c.w<=114&&c.h<=160&&c.rgb.size()==size_t(c.w)*c.h){
-   int x0=r.x+(r.w-c.w)/2,y0=r.y+12+(160-c.h)/2;
-   for(int y=0;y<c.h;y++)for(int x=0;x<c.w;x++)s.rect({x0+x,y0+y,1,1},c.rgb[size_t(y)*c.w+x]);
-  }else{icon(s,r.x+53,r.y+68,2,muted);text(s,r.x+18,r.y+120,"No cover",muted,2,110);}
-  auto lines=wrap(c.name,r.w-16,2);
-  for(int j=0;j<std::min<int>(3,lines.size());j++)text(s,r.x+8,r.y+180+j*19,lines[j],fg,2,r.w-16);
-  text(s,r.x+8,r.y+240,c.id,muted,2,r.w-16);
-  if(multi){s.rect({r.x+8,r.y+260,14,14},c.checked?green:panel2);s.frame({r.x+8,r.y+260,14,14},c.checked?green:muted,2);text(s,r.x+29,r.y+259,c.checked?"Picked":"Select",c.checked?green:muted,2,104);}
+constexpr std::array<Rect,4> coverControls{coverPrev,coverList,coverDone,coverNext};
+inline bool coverControlEnabled(int control,int page,int count,bool multi,bool anySelected){
+ switch(control){case 0:return page>0;case 1:return true;case 2:return multi&&anySelected;case 3:return page+1<pages(count,COVER_PER_PAGE);default:return false;}
+}
+inline int coverControlHit(int count,int page,int x,int y,bool multi,bool anySelected){
+ for(int i=0;i<4;i++)if(coverControlEnabled(i,page,count,multi,anySelected)&&coverControls[i].contains(x,y))return i;
+ return -1;
+}
+inline int coverPageSelection(int selected,int count,int change){
+ if(count<=0)return -1;
+ int page=selected/COVER_PER_PAGE,newPage=std::clamp(page+change,0,pages(count,COVER_PER_PAGE)-1);
+ if(newPage==page)return selected;
+ return std::min(count-1,newPage*COVER_PER_PAGE+selected%COVER_PER_PAGE);
+}
+struct CoverFocus{int selected=0,control=-1;};
+inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi,bool anySelected){
+ if(count<=0)return {-1,-1};
+ f.selected=std::clamp(f.selected,0,count-1);
+ int page=f.selected/COVER_PER_PAGE,first=page*COVER_PER_PAGE,last=std::min(count-1,first+COVER_PER_PAGE-1);
+ auto enabled=[&](int c){return coverControlEnabled(c,page,count,multi,anySelected);};
+ if(f.control>=0){
+  if(dy<0){f.control=-1;return f;}
+  if(dx)for(int c=f.control+dx;c>=0&&c<4;c+=dx)if(enabled(c)){f.control=c;break;}
+  return f;
  }
- int page=first/COVER_ROWS,n=pages(total,COVER_ROWS);
+ int local=f.selected-first,col=local%COVER_COLS;
+ if(dx){int nextCol=col+dx;if(nextCol>=0&&nextCol<COVER_COLS&&f.selected+dx<=last)f.selected+=dx;}
+ else if(dy<0){if(local>=COVER_COLS)f.selected-=COVER_COLS;}
+ else if(dy>0){
+  if(local<COVER_COLS&&first+COVER_COLS<=last)f.selected=std::min(last,f.selected+COVER_COLS);
+  else{
+   // Match the column to the footer; skip controls unavailable on this page.
+   int best=1,distance=10;
+   for(int c=0;c<4;c++)if(enabled(c)&&std::abs(c-col)<distance){best=c;distance=std::abs(c-col);}
+   f.control=best;
+  }
+ }
+ return f;
+}
+struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;};
+inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>& cards,int first,int total,int selected,bool multi,unsigned numSelected,int px=-1,int py=-1,int control=-1){
+ int page=first/COVER_PER_PAGE,n=pages(total,COVER_PER_PAGE),focused=selected-first;
+ string sub="Page "+std::to_string(page+1)+"/"+std::to_string(n)+" | ";
+ if(focused>=0&&focused<(int)cards.size())sub+=cards[focused].name+" ["+cards[focused].id+"]";
+ else sub+=multi?"Choose games":"Choose a game";
+ base(s,title,sub);
+ for(int i=0;i<(int)cards.size()&&i<COVER_PER_PAGE;i++){
+  auto r=coverTile(i);auto& c=cards[i];s.rect(r,c.checked?0x203b36:panel);
+  if(first+i==selected&&control<0)s.frame(r,blue,3);
+  // Eight cards fit the 480-line safe area. Downsample cached thumbnails
+  // to fit, preserving aspect ratio without stretching the artwork.
+  constexpr int artW=88,artH=88;
+  Rect ar{r.x+(r.w-artW)/2,r.y+5,artW,artH};s.rect(ar,panel2);
+  if(c.w>0&&c.h>0&&c.w<=114&&c.h<=160&&c.rgb.size()==size_t(c.w)*c.h){
+   int dw=artW,dh=std::max(1,c.h*dw/c.w);
+   if(dh>artH){dh=artH;dw=std::max(1,c.w*dh/c.h);}
+   int x0=ar.x+(ar.w-dw)/2,y0=ar.y+(ar.h-dh)/2;
+   for(int y=0;y<dh;y++)for(int x=0;x<dw;x++)s.rect({x0+x,y0+y,1,1},c.rgb[size_t(y*c.h/dh)*c.w+x*c.w/dw]);
+  }else{icon(s,r.x+53,r.y+22,2,muted);text(s,r.x+39,r.y+66,"No art",muted,2,85);}
+  auto lines=wrap(c.name,r.w-16,2);
+  for(int j=0;j<std::min<int>(2,lines.size());j++){
+   string label=lines[j];if(j==1&&lines.size()>2)label+="...";
+   text(s,r.x+8,r.y+96+j*17,label,fg,2,r.w-16);
+  }
+  text(s,r.x+8,r.y+130,c.id,muted,2,r.w-16);
+  if(multi){
+   Rect check{r.x+7,r.y+7,17,17};s.rect(check,c.checked?green:panel2);s.frame(check,c.checked?green:muted,2);
+   if(c.checked){s.rect({check.x+4,check.y+8,3,5},bg);s.rect({check.x+7,check.y+11,4,3},bg);s.rect({check.x+10,check.y+5,3,8},bg);}
+  }
+ }
  button(s,coverPrev,"< Prev",page?panel2:panel);button(s,coverList,"List");
- button(s,coverDone,multi?"Continue ("+std::to_string(numSelected)+")":std::to_string(page+1)+"/"+std::to_string(n),multi?0x19534d:panel);
+ button(s,coverDone,multi?"Continue ("+std::to_string(numSelected)+")":std::to_string(page+1)+"/"+std::to_string(n),multi&&numSelected?0x19534d:panel);
  button(s,coverNext,"Next >",page+1<n?panel2:panel);
- footer(s,"Point/D-pad   A: Select   B: List");
+ if(coverControlEnabled(control,page,total,multi,numSelected!=0))s.frame(coverControls[control],blue,3);
+ footer(s,multi?"A: Toggle/Select   +/-: Page   B: Cancel":"A: Select   +/-: Page   B: Back");
  if(px>=0&&py>=0)pointer(s,px,py);
 }
 struct Counts{unsigned success=0,failed=0,skipped=0,notRun=0;string title;};

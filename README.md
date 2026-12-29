@@ -12,7 +12,7 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 - Manage backups by date, size, game/Mii count, and individual archive details; independently verify archive and metadata integrity.
 - Back up or restore multiple selected games as one batch; selectively merge individual Miis without changing destination-only Miis.
 - Dedicated rollback manager to verify saved rollback archives and restore an existing game or the Mii database, with separate confirmation.
-- Optional offline PNG cover grid using locally supplied artwork; no covers bundled or downloaded.
+- Default eight-game (4×2) cover grid using optional locally supplied PNG artwork; list view available; no covers bundled or downloaded.
 - Back up or restore Miis and all supported game saves in one workflow, with a preflight review.
 - Back up, restore or browse individual game saves and Miis.
 - Game names from installed/archived save banners, with an offline title database and ID fallback. Individual game lists are sorted alphabetically; original title IDs stay visible.
@@ -60,7 +60,7 @@ Final result cards stay on screen. Use Left/Right to switch outcome groups (game
 
 ### Local cover artwork
 
-Use the list **Cover grid** entry in game backup, restore, browsing or multi-selection menus. Covers are optional display data only. Copy your own PNG covers into `savebridge/covers/` on the selected device (for example `RMCE.png` or `RMCE01.png`). SaveBridge also checks common local `images/`, `images/2D/`, `images/3D/`, `covers/`, `config/images/` and `apps/usbloader_gx/images/` folders on that same partition. It prefers an exact four-character game code (including region), otherwise accepts one unambiguous six-character match in the folder. It cannot infer the two publisher characters from a save title ID. Missing, invalid or ambiguous images use the built-in placeholder. PNG inputs are limited to 2 MiB and 614,400 pixels, with a maximum width/height of 1024; only page-sized thumbnail caches are kept. No covers are included with this program, and nothing is downloaded. Return to list view with B or the List view button; multi-select choices are preserved. D-pad-only users can return to the list and choose Continue.
+Game backup, restore, browsing, rollback game selection and multi-selection open the graphical **cover grid** by default, with eight games per page (four columns by two rows). The page number and focused game name/ID appear above the grid. Choose **List** to switch to the traditional named list, or choose **Cover grid** there to switch back. Covers are optional display data only. Copy your own PNG covers into `savebridge/covers/` on the selected device (for example `RMCE.png` or `RMCE01.png`). SaveBridge also checks common local `images/`, `images/2D/`, `images/3D/`, `covers/`, `config/images/` and `apps/usbloader_gx/images/` folders on that same partition. It prefers an exact four-character game code (including region), otherwise accepts one unambiguous six-character match in the folder. It cannot infer the two publisher characters from a save title ID. Missing, invalid or ambiguous images use the built-in placeholder. PNG inputs are limited to 2 MiB and 614,400 pixels, with a maximum width/height of 1024; only page-sized thumbnail caches are kept. No covers are included with this program, and nothing is downloaded. Use the Wii Remote pointer or D-pad to move across covers. Up/Down navigate rows; PLUS/MINUS or Prev/Next change pages. Press A to select or toggle. Move Down from the last row and Left/Right across the footer to reach List and Continue without pointing. Use List for Select all/Clear all. Multi-select choices and the focused game are preserved when switching views. B returns/cancels; HOME exits. A game selection never replaces the separate restore confirmation. The text-only interface still uses lists.
 
 ### Mii restore modes
 
@@ -91,7 +91,7 @@ A missing or unsupported listing may still require the game's first launch. On o
 | `savebridge/import/` | Explicit import source |
 | `savebridge/rollback/NNNN/` | Verified original data before replacements |
 | `savebridge/reports/NNNN/` | Preflight and operation reports; restore journal |
-| `savebridge/diagnostics_v0401.txt` | Session diagnostics |
+| `savebridge/diagnostics_v0402.txt` | Session diagnostics |
 
 Point the Wii Remote at dashboard tiles and list rows, then press **A** to select (a brief rumble confirms selection). The D-pad also works without a sensor bar: Up/Down moves through rows, Left/Right switches pages; PLUS/MINUS can also change list pages. **B** goes back/cancels; **HOME** exits from menus. A GameCube controller in port 1 supports D-pad, A, B, R (PLUS), and START (HOME). Pointer input is never sufficient to approve NAND writes: read every confirmation page and press PLUS (GameCube R) on the final page. Long operations must finish normally.
 
@@ -101,7 +101,7 @@ If a display or pointing problem occurs, use the D-pad or the legacy text interf
 
 ## Hardware validation
 
-The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. **The v0.4.1 backup-management build has not yet been validated on physical hardware.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
+The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. The tester reported that everything in the v0.4.1 backup-management build worked on their physical Wii. **The v0.4.2 eight-cover grid build has not yet been validated on physical hardware.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
 
 ## Build from source
 

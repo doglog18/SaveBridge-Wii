@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.2 Beta — Eight-Cover Default Grid
+
+- Game browsing and single/multiple game selection now open the cover grid by default: eight games per page in a 4×2 arrangement.
+- Focused title name/ID and page count above the grid. Optional list view, focus and multi-selection preserved when switching.
+- D-pad row navigation and reachable footer controls, PLUS/MINUS or Prev/Next paging, partial-page hit testing. Returning from a backup detail remembers the selected game.
+- No NAND, save format, artwork matching or restore-confirmation changes.
+- v0.4.1 reported working on physical Wii; new layout pending hardware test.
+
 ## v0.4.1 Beta — Backup Management and Artwork Update
 
 - Snapshot dates, contents and sizes; selected-volume storage information and dashboard free-space bar.
