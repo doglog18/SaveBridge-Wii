@@ -10,6 +10,8 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 
 - Back up or restore all supported saves in one workflow, with a preflight review.
 - Back up, restore or browse individual game saves and Miis.
+- Game names from installed/archived save banners, with an offline title database and ID fallback. Individual game lists are sorted alphabetically; original title IDs stay visible.
+- Paged completion reports with successful, failed, skipped and not-attempted totals; separate Mii, save, metadata and listing outcomes.
 - Mii restore modes: **Replace** (exact source database) or **Merge** (preserve destination Miis and import missing identities).
 - Create missing save data for eligible titles using verified source ownership metadata and the destination title UID.
 - Copy original disc listing metadata when eligible, so a restored save may appear in Wii Data Management before first launch.
@@ -18,7 +20,7 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 
 ## Download and install
 
-Download the v0.3.1 pre-release ZIP from the repository's Releases page. Extract it to the root of a FAT32 SD card or USB drive. Start **SaveBridge Wii** from the Homebrew Channel.
+Download the current beta Homebrew ZIP from the repository's Releases page, or build the current source using the instructions below. Extract it to the root of a FAT32 SD card or USB drive. Start **SaveBridge Wii** from the Homebrew Channel.
 
 The executable should be at `apps/savebridge_wii/boot.dol`. Existing installations can be upgraded by replacing only the app files; do not remove `savebridge/` or any backup/rollback folders. The app expects IOS58 and AHB access. It does not require installation of a custom IOS or channel.
 
@@ -31,6 +33,16 @@ The executable should be at `apps/savebridge_wii/boot.dol`. Existing installatio
 5. Start with one game or a Mii restore. Read all confirmation pages and the result. Check Wii Data Management and in-game progress.
 6. When satisfied, choose **Restore Everything**, select the source snapshot and Mii mode, review the preflight, and confirm with PLUS (GameCube R). B cancels.
 7. Check the report, games and Miis. Preserve all rollback files.
+
+### Game names and reports (v0.3.2)
+
+Choose **Game saves → Back up a game / Restore a game / Browse installed saves** or **Tools → Browse backup games**. SaveBridge reads the name field of each existing Wii save's `banner.bin` (including inside old `.sbw` archives), then uses a curated built-in database of common disc games if the banner is missing, generic or unsupported by the Wii console font. Unknown titles remain selectable by their ID. Only the display changes: title IDs, archive names, metadata and the SBW1 format are unchanged. You do not need to re-back up an existing archive.
+
+An optional offline `savebridge/titles.txt` can extend the title database. Use ASCII lines such as `RMCE01 = Mario Kart Wii` (a four-character ID also works). The first four characters identify the save; the first matching entry wins. Up to 5,000 entries, 4 MiB total, and 80 printable ASCII characters per name are supported. GameTDB-style exports can be used after filtering unsupported characters. The built-in list covers common games, not the full Wii catalog. No network access is needed. Custom games and region variants without a readable banner or matching database row fall back to the original ID.
+
+Browsing is a read-only preview, not CRC validation. Select a backup game to see its full original title ID, filename and name source. Always run preflight before restores. The displayed name never supplies a NAND path, UID or authorization.
+
+Final results stay on screen; use the D-pad for pages and B to return. The top counts distinguish verified successes (including unchanged identical restores), failed items, known unsupported skips and items not attempted after a stop. Mii database results count the database as one item; individual Mii merge statistics are in the existing plan details. Optional disc-listing and ownership metadata outcomes are separate from the game-save outcome. An unexpected restore failure still stops the batch. A completed scan can contain warnings/skips; completion is not a claim that every item was restored. Complete text reports and named per-item details are saved under `savebridge/reports/` when storage remains writable. The listing-recovery journal's machine-readable records still use the original title IDs.
 
 ### Mii restore modes
 
@@ -61,13 +73,13 @@ A missing or unsupported listing may still require the game's first launch. On o
 | `savebridge/import/` | Explicit import source |
 | `savebridge/rollback/NNNN/` | Verified original data before replacements |
 | `savebridge/reports/NNNN/` | Preflight and operation reports; restore journal |
-| `savebridge/diagnostics_v0301.txt` | Session diagnostics |
+| `savebridge/diagnostics_v0302.txt` | Session diagnostics |
 
 D-pad: navigate / change pages. A: select. B: back / cancel. PLUS: confirm a NAND restore. HOME: exit from menus. Long operations must finish normally.
 
 ## Hardware validation
 
-The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. These are limited real-hardware observations, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
+The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. **v0.3.2 has not yet been validated on physical Wii hardware.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
 
 ## Build from source
 

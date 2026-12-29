@@ -34,6 +34,7 @@
 #include <memory>
 #include <stdexcept>
 #include "storage_scan.h"
+#include "game_names.h"
 #ifndef HOST_TEST
 extern "C" {
 #include "libpatcher.h"
@@ -237,7 +238,7 @@ static void storageProbe(const string& device){
  string p=join(root,"storage_test.txt");
  // Never overwrite an existing test, so every run proves a new write.
  for(unsigned i=1;exists(p);i++){if(i>9999)die("Too many storage test files");p=join(root,"storage_test_"+std::to_string(i)+".txt");}
- string msg="SaveBridge Wii v0.3.1 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
+ string msg="SaveBridge Wii v0.3.2 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
  progress("TEST 2/5: open "+p+" for creation");
  {FatFile f(p,"wb");progress("TEST 3/5: write test bytes");f.write(msg.data(),msg.size());progress("TEST 3/5: close/flush test file");f.close();}
  progress("TEST 4/5: reopen and verify bytes");
@@ -458,16 +459,39 @@ static void checkGameStagePaths(const string& t){
  mustAbsent(np(base,"sbwnew"));mustAbsent(np(base,"sbwold"));mustAbsent(np(base,"sbwtmd"));
  checkSharedGameStages();
 }
-static string titleLabel(const string& t){
- string s=t+"  ";for(int i=8;i<16;i+=2){int v=strtol(t.substr(i,2).c_str(),nullptr,16);s+=(v>=32&&v<127)?char(v):'.';}
- if(t=="0001000052484145")s+=" Wii Play";
- if(t=="0001000052535045")s+=" Wii Sports";
- if(t=="00010000525a5445")s+=" Wii Sports Resort";
- if(t=="00010000525a5045")s+=" Link's Crossbow Training";
- if(t=="00010000534a4f45")s+=" Just Dance 2014";
- if(t=="0001000053535145")s+=" Mario Party 9";
- return s;
+// An optional offline titles.txt can extend the built-in list without
+// rebuilding the app. It is never required, downloaded, or used for restore.
+[[maybe_unused]] static void loadOptionalTitleDatabase(){
+ sbwnames::extraTitles.clear();
+ try{
+  string file=join(root,"titles.txt");if(!exists(file))return;
+  FatFile f(file,"rb");if(fseek(f.f,0,SEEK_END))return;
+  long n=ftell(f.f);if(n<=0||n>4*1024*1024||fseek(f.f,0,SEEK_SET))return;
+  char line[256];
+  while(!externalIoFault&&!quit&&fgets(line,sizeof line,f.f)){
+   size_t len=strlen(line);
+   if(len&&line[len-1]!='\n'&&!feof(f.f)){
+    // Discard overlong lines, including any suffix that looks like an ID.
+    int ch;while((ch=fgetc(f.f))!=EOF&&ch!='\n'){}continue;
+   }
+   sbwnames::addTitleLine(line);
+  }
+  if(ferror(f.f)||externalIoFault)sbwnames::extraTitles.clear();
+ }catch(const std::exception&){sbwnames::extraTitles.clear();}
 }
+// Names are presentation-only: never use them for paths, ownership, or restore
+// identity. A missing/unreadable banner does not make a valid save ineligible.
+[[maybe_unused]] static string titleLabel(const string& t){return sbwnames::fullLabel(t);}
+static string liveBannerName(const string& t){
+ try{
+  if(!allowedTitle(t))return {};
+  NFile f(np(np(titlePath(t),"data"),"banner.bin"),ISFS_OPEN_READ);
+  if(f.size()<0x60)return {};
+  unsigned char name[0x60] __attribute__((aligned(32)));
+  f.read(name,sizeof name);return sbwnames::bannerName(name,sizeof name);
+ }catch(const std::exception&){return {};}
+}
+static string liveLabel(const string& t){return sbwnames::fullLabel(t,liveBannerName(t));}
 struct SaveEvidence{string file,title;u32 crc=0;Attr data{};bool uniform=true;};
 template<class Writer> static void putEntry(Writer& a,const string& base,const string& rel,int depth,const Attr* uniform=nullptr,SaveEvidence* evidence=nullptr){
  if(depth>12)die("NAND tree too deep");
@@ -494,6 +518,51 @@ static string readArchive(const string& file,const string& stage="",const Attr* 
  else while(rem){u32 n=std::min<u32>(CHUNK,rem);a.get(io,n);rem-=n;}
  }
  a.finishRead();if(digest)*digest=~a.crc;if(dest)for(auto i=directoryAttrs.rbegin();i!=directoryAttrs.rend();++i)verifyAttr(np(stage,i->rel),i->a);return t;
+}
+// Quick, bounded read-only preview: walk SBW1 record headers and seek over
+// payloads. Verify the header ID against the expected ID before reading any
+// title. This is NOT archive validation; the full CRC/ownership preflight
+// remains mandatory before restoring, regardless of this preview.
+static string archiveBannerName(const string& file,const string& t){
+ try{
+  if(!allowedTitle(t)||externalIoFault)return {};
+  FatFile f(file,"rb");
+  if(fseek(f.f,0,SEEK_END))return {};
+  long size=ftell(f.f);
+  if(size<25||size>long(513UL*1024*1024)||fseek(f.f,0,SEEK_SET))return {};
+  char hdr[20];f.read(hdr,sizeof hdr);
+  if(memcmp(hdr,"SBW1",4)||memcmp(hdr+4,t.data(),16))return {};
+  for(unsigned i=0;i<8192;i++){
+   if(quit||externalIoFault)return {};
+   long pos=ftell(f.f);if(pos<0||pos>=size-4)return {};
+   unsigned char kind=0,len=0;f.read(&kind,1);
+   if(kind==0)return {};
+   if(kind!=1&&kind!=2)return {};
+   f.read(&len,1);if(!len||len>47)return {};
+   char raw[48];f.read(raw,len);string rel(raw,len);validateRel(rel);np(np(titlePath(t),"data"),rel);
+   unsigned char perms[4];f.read(perms,4);
+   if(perms[1]>3||perms[2]>3||perms[3]>3)return {};
+   if(kind==1)continue;
+   unsigned char count[4];f.read(count,4);
+   u32 n=(u32(count[0])<<24)|(u32(count[1])<<16)|(u32(count[2])<<8)|count[3];
+   pos=ftell(f.f);if(pos<0||pos>size-5||n>u32(size-5-pos))return {};
+   if(rel=="banner.bin"){
+    if(n<0x60)return {};
+    unsigned char banner[0x60];f.read(banner,sizeof banner);
+    return sbwnames::bannerName(banner,sizeof banner);
+   }
+   if(fseek(f.f,long(n),SEEK_CUR))return {};
+  }
+ }catch(const std::exception&){}
+ return {};
+}
+static string archiveLabel(const string& file,const string& t){return sbwnames::fullLabel(t,archiveBannerName(file,t));}
+struct NamedGame {string id,path,name,banner;};
+static void sortNamedGames(vector<NamedGame>& games){
+ std::sort(games.begin(),games.end(),[](const NamedGame& a,const NamedGame& b){
+  auto an=sbwnames::fold(a.name),bn=sbwnames::fold(b.name);
+  return an==bn?a.id<b.id:an<bn;
+ });
 }
 static vector<string> titles(){
  vector<string> out;
@@ -938,6 +1007,24 @@ static bool restoreTitle(const string& file,const SavePlan* verified=nullptr){
  int e=0;for(;;){errno=0;auto* entry=readdir(d);if(!entry){e=errno;break;}string n=entry->d_name;if(n.size()==20&&n.substr(16)==".sbw"&&allowedTitle(n.substr(0,16)))a.push_back(n);}
  closedir(d);if(e)die("Archive directory read failed"+errText(e));std::sort(a.begin(),a.end());return a;
 }
+static vector<NamedGame> namedInstalledGames(){
+ vector<NamedGame> out;
+ for(auto& t:titles()){
+  auto banner=liveBannerName(t);out.push_back({t,"",sbwnames::displayName(t,banner),banner});
+ }
+ sortNamedGames(out);return out;
+}
+static vector<NamedGame> namedArchiveGames(const string& src,bool discOnly=false){
+ vector<NamedGame> out;
+ for(auto& f:fatArchives(src)){
+  if(discOnly&&f.substr(0,8)!="00010000")continue;
+  if(quit||externalIoFault)die("Backup browsing interrupted");
+  string t=f.substr(0,16),path=join(src,f),banner=archiveBannerName(path,t);
+  out.push_back({t,path,sbwnames::displayName(t,banner),banner});
+ }
+ if(quit||externalIoFault)die("Backup browsing interrupted");
+ sortNamedGames(out);return out;
+}
 // Keep the summary independent of screen scrolling and keep the full report
 // in a new directory. Never replace an old report or an archive.
 static uint64_t nowMs(){
@@ -958,7 +1045,12 @@ struct ScanTimer{
 struct ScanResult {
  string summary,details;
  bool complete=false;
+ bool warnings=false;
 };
+// Count item outcomes separately from errors in optional metadata, journaling, or staging.
+static string outcomeCounts(const string& kind,unsigned success,unsigned failures,unsigned skipped,unsigned notRun){
+ return kind+" results:\n  Successful: "+std::to_string(success)+"  |  Failed: "+std::to_string(failures)+"\n  Skipped: "+std::to_string(skipped)+"  |  Not attempted: "+std::to_string(notRun)+"\n";
+}
 static void scanProgress(const string& action,unsigned index,unsigned total,const string& title){
  progress(action+" "+std::to_string(index)+"/"+std::to_string(total)+": "+title);
 #ifndef HOST_TEST
@@ -999,7 +1091,9 @@ static ScanResult preflightSnapshot(const string& src){
  progress(registry);logLine(registry);
  for(auto& f:files){
   if(quit||externalIoFault)break;
-  scanProgress("Checking",checked+1,files.size(),titleLabel(f.substr(0,16)));
+  string label=archiveLabel(join(src,f),f.substr(0,16));
+  if(quit||externalIoFault)break;
+  scanProgress("Checking",checked+1,files.size(),label);
   string line;
   try{
    auto gp=planGameRestore(join(src,f),uidReadable?&uids:nullptr);
@@ -1012,13 +1106,15 @@ static ScanResult preflightSnapshot(const string& src){
     case SaveState::NeedsMeta:meta++;break;
     case SaveState::NeedsTitleInstall:install++;break;
    }
-   line=string(planLabel(plan.state))+": "+titleLabel(plan.title);
+   line=string(planLabel(plan.state))+": "+label;
    if(gp.listing!=ListingState::NotApplicable)line+=" | "+string(listingLabel(gp.listing));
-  }catch(const std::exception& e){errors++;line="BLOCKED: "+f+": "+e.what();}
+  }catch(const std::exception& e){errors++;line="BLOCKED: "+label+": "+e.what();}
   checked++;progress(line);logLine(line);result.details+=line+"\n";
  }
  result.complete=checked==files.size()&&!externalIoFault&&!quit;
- result.summary=string(result.complete?"PREFLIGHT COMPLETE":"PREFLIGHT INCOMPLETE")+"\n"+heading+mii+"\n"+registry+"\n"+
+ result.warnings=errors||uid||meta||install||listingSkipped||mii.find("BLOCKED")!=string::npos||mii.find("Merge unavailable")!=string::npos;
+ result.summary=string(result.complete?"PREFLIGHT COMPLETE":"PREFLIGHT INCOMPLETE")+"\n"+
+  outcomeCounts("Game archive checks (ready = success)",ready+create,errors,uid+meta+install,files.size()-checked)+heading+mii+"\n"+registry+"\n"+
   "Game archives checked: "+std::to_string(checked)+"/"+std::to_string(files.size())+"\n"+
   "Existing saves ready: "+std::to_string(ready)+"\n"+
   "Can create/restore empty: "+std::to_string(create)+"\n"+
@@ -1035,24 +1131,29 @@ static ScanResult preflightSnapshot(const string& src){
 }
 [[maybe_unused]] static ScanResult captureSnapshotMeta(const string& src){
  ScanTimer timer;ScanResult result;
- auto uids=loadUidTable();auto files=fatArchives(src);int ok=0,bad=0,tmdOk=0,tmdBad=0,tmdUnsigned=0;
+ auto uids=loadUidTable();auto files=fatArchives(src);int ok=0,bad=0,tmdOk=0,tmdBad=0,tmdUnsigned=0,tmdBlocked=0;
+ unsigned discTotal=std::count_if(files.begin(),files.end(),[](const string& n){return n.substr(0,8)=="00010000";});
  unsigned checked=0;
  for(auto& n:files){
   if(quit||externalIoFault)break;
-  scanProgress("Capturing",checked+1,files.size(),titleLabel(n.substr(0,16)));
+  string label=archiveLabel(join(src,n),n.substr(0,16));
+  if(quit||externalIoFault)break;
+  scanProgress("Capturing",checked+1,files.size(),label);
   string line;SaveEvidence proof;
-  try{proof=captureSaveMeta(join(src,n),uids);ok++;line="Ownership metadata saved/verified: "+n;}
-  catch(const std::exception& e){bad++;line="Ownership metadata skipped: "+n+": "+e.what();}
+  try{proof=captureSaveMeta(join(src,n),uids);ok++;line="Ownership metadata saved/verified: "+label;}
+  catch(const std::exception& e){bad++;line="Ownership metadata skipped: "+label+": "+e.what();}
   checked++;progress(line);logLine(line);result.details+=line+"\n";
   if(n.substr(0,8)=="00010000"&&line.rfind("Ownership metadata saved/verified:",0)==0&&!externalIoFault){
    string extra;
-   try{bool empty=captureDiscMeta(join(src,n),uids,&proof);tmdOk++;if(empty)tmdUnsigned++;extra="Disc listing metadata saved/verified: "+n+(empty?" (empty signature; original bytes)":"");}
-   catch(const std::exception& e){tmdBad++;extra="Disc listing metadata skipped: "+n+": "+e.what();}
+   try{bool empty=captureDiscMeta(join(src,n),uids,&proof);tmdOk++;if(empty)tmdUnsigned++;extra="Disc listing metadata saved/verified: "+label+(empty?" (empty signature; original bytes)":"");}
+   catch(const std::exception& e){tmdBad++;extra="Disc listing metadata skipped: "+label+": "+e.what();}
    progress(extra);logLine(extra);result.details+=extra+"\n";
-  }
+  }else if(n.substr(0,8)=="00010000"&&!externalIoFault)++tmdBlocked;
  }
  result.complete=checked==files.size()&&!externalIoFault&&!quit;
- result.summary=string(result.complete?"OWNERSHIP SCAN COMPLETE":"OWNERSHIP SCAN INCOMPLETE")+"\nSnapshot: "+src+"\n"+
+ result.warnings=bad||tmdBad||tmdBlocked;
+ result.summary=string(result.complete?"OWNERSHIP SCAN COMPLETE":"OWNERSHIP SCAN INCOMPLETE")+"\n"+
+  outcomeCounts("Ownership records",ok,bad,0,files.size()-checked)+outcomeCounts("Disc metadata",tmdOk,tmdBad,tmdBlocked,discTotal-tmdOk-tmdBad-tmdBlocked)+"Snapshot: "+src+"\n"+
   "Game archives checked: "+std::to_string(checked)+"/"+std::to_string(files.size())+"\n"+
   "Metadata ready: "+std::to_string(ok)+"\nOwnership skipped: "+std::to_string(bad)+"\n"+
   "Disc TMD ready: "+std::to_string(tmdOk)+"; skipped: "+std::to_string(tmdBad)+"\n"+
@@ -1064,7 +1165,7 @@ static ScanResult preflightSnapshot(const string& src){
 // Bulk operations use the exact single-title transactional restore functions.
 // The only non-fatal skips are known unsupported states identified in preflight.
 // Never proceed past a newly encountered restore/verification failure.
-struct BatchItem {string name;SaveState state;ListingState listing;u32 archiveCrc;};
+struct BatchItem {string name;SaveState state;ListingState listing;u32 archiveCrc;string label;};
 struct BatchPlan {string source;bool hasMii=false;MiiRestorePlan miiPlan;unsigned ready=0,create=0,skip=0,listingReady=0,listingUnsigned=0,listingPreserved=0,listingSkipped=0;vector<BatchItem> items;string details;};
 
 static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace){
@@ -1081,12 +1182,14 @@ static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace){
  unsigned done=0;
  for(auto& n:files){
   if(quit||externalIoFault)die("Preflight interrupted; no restore started");
-  scanProgress("Preflight",++done,files.size(),titleLabel(n.substr(0,16)));
+  string label=archiveLabel(join(src,n),n.substr(0,16));
+  if(quit||externalIoFault)die("Preflight interrupted; no restore started");
+  scanProgress("Preflight",++done,files.size(),label);
   auto gp=planGameRestore(join(src,n),readable?&uids:nullptr);auto plan=gp.save;
-  p.items.push_back({n,plan.state,gp.listing,plan.archiveCrc});
+  p.items.push_back({n,plan.state,gp.listing,plan.archiveCrc,label});
   if(listingWillAdd(gp.listing)){p.listingReady++;if(gp.listing==ListingState::ReadyUnsigned)p.listingUnsigned++;}else if(gp.listing==ListingState::Preserve)p.listingPreserved++;else if(gp.listing!=ListingState::NotApplicable)p.listingSkipped++;
   if(plan.state==SaveState::Existing)p.ready++;else if(eligible(plan.state))p.create++;else p.skip++;
-  string line=string(planLabel(plan.state))+": "+titleLabel(plan.title);
+  string line=string(planLabel(plan.state))+": "+label;
   if(gp.listing!=ListingState::NotApplicable)line+=" | "+string(listingLabel(gp.listing));
   p.details+=line+"\n";logLine(line);
  }
@@ -1104,17 +1207,18 @@ static void journalLine(const string& journal,const string& text){
 static ScanResult journalOneListing(const string& src,const string& file,ListingState state,bool requireArchiveMatch=true){
  if(!listingWillAdd(state))die("Listing is not eligible for repair");
  ScanResult r;string journal=join(snapshot("reports"),"restore_journal.txt");
- string t=file.substr(file.rfind('/')+1,16);
+ string t=file.substr(file.rfind('/')+1,16),label=archiveLabel(file,t);
  try{
   journalLine(journal,"Single disc listing repair: "+src);
+  journalLine(journal,"Game: "+label);
   journalLine(journal,"BEGIN DISC LISTING "+t);
   if(state==ListingState::ReadyUnsigned)journalLine(journal,"EMPTY-SIGNATURE SOURCE TMD "+t);
   applyListing(file,state,requireArchiveMatch);
   journalLine(journal,"DISC LISTING ADDED & VERIFIED "+t);
   journalLine(journal,"LISTING REPAIR COMPLETE\nDisc listings added: 1\nFailures: 0; saves unfinished: 0");
-  r.complete=true;r.summary="LISTING REPAIR COMPLETE\nDisc listings added: 1\n";
+  r.complete=true;r.summary="LISTING REPAIR COMPLETE\n"+outcomeCounts("Disc listings",1,0,0,0)+"Game: "+label+"\nDisc listings added: 1\n";
  }catch(const std::exception& e){
-  lockRestores();r.summary="LISTING REPAIR STOPPED\nSTOP: "+string(e.what())+"\n";
+  lockRestores();r.summary="LISTING REPAIR STOPPED\n"+outcomeCounts("Disc listings (not fully verified)",0,1,0,0)+"Game: "+label+"\nSTOP: "+string(e.what())+"\n";
   if(!externalIoFault){try{journalLine(journal,r.summary);}catch(...){}}
  }
  r.summary+="Journal: "+journal+"\n";
@@ -1122,20 +1226,23 @@ static ScanResult journalOneListing(const string& src,const string& file,Listing
 }
 static ScanResult backupEverything(){
  ScanTimer timer;ScanResult r;string dest=snapshot("backups");string journal=join(dest,"backup_log.txt");
- unsigned saved=0,metadata=0,metaSkipped=0,tmd=0,tmdSkipped=0,tmdUnsigned=0,failed=0;
+ unsigned saved=0,metadata=0,metaSkipped=0,tmd=0,tmdSkipped=0,tmdUnsigned=0,failed=0,gameFailed=0;
+ bool gameActive=false;
  string mii="not attempted",error;
- auto games=titles();UidTable uids;bool hasUids=false;
+ auto games=titles();unsigned discTotal=std::count_if(games.begin(),games.end(),[](const string& t){return t.substr(0,8)=="00010000";});UidTable uids;bool hasUids=false;
  try{uids=loadUidTable();hasUids=true;}catch(const std::exception& e){logLine(e.what());}
  auto note=[&](const string& line){progress(line);r.details+=line+"\n";journalLine(journal,line);};
  try{
   note("Backup Everything: "+dest);
   if(quit||externalIoFault)die("Backup interrupted");
+  mii="started; not verified";
   mii=backupMii(join(dest,"RFL_DB.dat"))?"verified":"raw copied; validation failed";
   note("Mii database: "+mii);
   for(auto& t:games){
    if(quit||externalIoFault)die("Backup interrupted");
-   scanProgress("Backing up",saved+1,games.size(),titleLabel(t));
-   note("BEGIN "+t);auto fresh=backupTitle(t,dest);++saved;note("SAVE VERIFIED "+t);
+   string label=liveLabel(t);
+   scanProgress("Backing up",saved+1,games.size(),label);
+   note("Game: "+label);note("BEGIN "+t);gameActive=true;auto fresh=backupTitle(t,dest);++saved;gameActive=false;note("SAVE VERIFIED "+t);
    string file=join(dest,t+".sbw");
    if(hasUids){
     bool ok=false;string why;SaveEvidence proof;
@@ -1151,8 +1258,14 @@ static ScanResult backupEverything(){
    }else{++metaSkipped;note("Ownership unavailable: source UID registry unavailable");}
   }
   r.complete=!quit&&!externalIoFault&&saved==games.size();
- }catch(const std::exception& e){error=e.what();failed++;logLine("Backup stopped: "+error);r.details+="STOP: "+error+"\n";}
- r.summary=string(r.complete?"BACKUP SCAN COMPLETE":"BACKUP STOPPED")+"\nSnapshot: "+dest+"\nMiis: "+mii+"\n"+
+ }catch(const std::exception& e){error=e.what();failed++;if(gameActive)gameFailed++;logLine("Backup stopped: "+error);r.details+="STOP: "+error+"\n";}
+ unsigned miiOk=mii=="verified",miiNotRun=mii=="not attempted",miiFailed=1-miiOk-miiNotRun;
+ r.warnings=miiFailed||metaSkipped||tmdSkipped;
+ r.summary=string(r.complete?(r.warnings?"BACKUP COMPLETE WITH WARNINGS":"BACKUP SCAN COMPLETE"):"BACKUP STOPPED")+"\n"+
+  outcomeCounts("Game archives",saved,gameFailed,0,games.size()-saved-gameFailed)+
+  outcomeCounts("Mii database",miiOk,miiFailed,0,miiNotRun)+
+  outcomeCounts("Ownership metadata",metadata,0,metaSkipped,games.size()-metadata-metaSkipped)+
+  outcomeCounts("Disc metadata",tmd,tmdSkipped,0,discTotal-tmd-tmdSkipped)+"Snapshot: "+dest+"\nMiis: "+mii+"\n"+
   "Game archives saved: "+std::to_string(saved)+"/"+std::to_string(games.size())+"\nOwnership ready: "+std::to_string(metadata)+"; skipped: "+std::to_string(metaSkipped)+"\n"+
   "Disc TMD ready: "+std::to_string(tmd)+"; skipped: "+std::to_string(tmdSkipped)+"\nEmpty-signature originals: "+std::to_string(tmdUnsigned)+"\nFailures: "+std::to_string(failed)+"\n";
  if(!error.empty())r.summary+="Stop: "+error+"\n";
@@ -1161,7 +1274,8 @@ static ScanResult backupEverything(){
  logLine(r.summary);return r;
 }
 static ScanResult restoreBatch(const BatchPlan& p){
- ScanTimer timer;ScanResult r;unsigned restored=0,created=0,identical=0,skipped=0,failed=0,attempted=0,listingAdded=0,listingUnsignedAdded=0,listingPreserved=0,listingSkipped=0,listingFailed=0;
+ ScanTimer timer;ScanResult r;unsigned restored=0,created=0,identical=0,skipped=0,failed=0,attempted=0,listingAdded=0,listingUnsignedAdded=0,listingPreserved=0,listingSkipped=0,listingFailed=0,gameFailed=0;
+ bool activeSave=false;
  string mii=p.hasMii?"not attempted":"not included",error;
  string journal=join(snapshot("reports"),"restore_journal.txt");
  auto note=[&](const string& line){progress(line);r.details+=line+"\n";journalLine(journal,line);};
@@ -1184,16 +1298,17 @@ static ScanResult restoreBatch(const BatchPlan& p){
    // A locked NAND must never permit subsequent write operations.
    if((p.ready||p.create)&&!stagePassed)die("NAND restore locked");
    string t=item.name.substr(0,16),file=join(p.source,item.name);
-   scanProgress("Restoring",++attempted,p.items.size(),titleLabel(t));
+   scanProgress("Restoring",++attempted,p.items.size(),item.label);note("Game: "+item.label);
    if(!eligible(item.state)){++skipped;note("SKIP "+t+": "+planLabel(item.state));continue;}
+   activeSave=true;
    // Revalidate current state; do not act on stale preflight information.
    UidTable uids;bool readable=false;try{uids=loadUidTable();readable=true;}catch(const std::exception& e){logLine(e.what());}
    auto gp=planGameRestore(file,readable?&uids:nullptr);auto plan=gp.save;
    if(plan.title!=t||plan.state!=item.state||gp.listing!=item.listing||plan.archiveCrc!=item.archiveCrc)die("Title state changed since preflight: "+t);
    note("BEGIN "+t+": "+planLabel(plan.state));
-   if(plan.state==SaveState::MissingData||plan.state==SaveState::MissingTitle){createMissingSave(file,&plan);++created;note("CREATED AND VERIFIED "+t);}
-   else if(restoreTitle(file,&plan)){++restored;note("RESTORED AND VERIFIED "+t);}
-   else{++identical;note("IDENTICAL "+t);}
+   if(plan.state==SaveState::MissingData||plan.state==SaveState::MissingTitle){createMissingSave(file,&plan);++created;activeSave=false;note("CREATED AND VERIFIED "+t);}
+   else if(restoreTitle(file,&plan)){++restored;activeSave=false;note("RESTORED AND VERIFIED "+t);}
+   else{++identical;activeSave=false;note("IDENTICAL "+t);}
    if(listingWillAdd(gp.listing)){
     if(quit||externalIoFault)die("Save verified; interrupted before disc listing repair");
     note("BEGIN DISC LISTING "+t);
@@ -1204,9 +1319,14 @@ static ScanResult restoreBatch(const BatchPlan& p){
    else if(gp.listing!=ListingState::NotApplicable){++listingSkipped;note("DISC LISTING SKIPPED "+t+": "+listingLabel(gp.listing));}
   }
   r.complete=!quit&&!externalIoFault&&attempted==p.items.size();
- }catch(const std::exception& e){error=e.what();failed++;lockRestores();logLine("Bulk restore stopped: "+error);r.details+="STOP: "+error+"\n";}
+ }catch(const std::exception& e){error=e.what();failed++;if(activeSave)gameFailed++;lockRestores();logLine("Bulk restore stopped: "+error);r.details+="STOP: "+error+"\n";}
  unsigned accounted=restored+created+identical+skipped;
- r.summary=string(r.complete?"RESTORE SCAN COMPLETE":"RESTORE STOPPED")+"\nSnapshot: "+p.source+"\nMiis: "+mii+"\n"+
+ unsigned miiSkip=!p.hasMii,miiNotRun=p.hasMii&&mii=="not attempted",miiFailed=mii=="started; result not verified",miiOk=1-miiSkip-miiNotRun-miiFailed;
+ r.warnings=skipped||listingSkipped||listingFailed||miiFailed;
+ r.summary=string(r.complete?"RESTORE SCAN COMPLETE":"RESTORE STOPPED")+"\n"+
+  outcomeCounts("Game saves (incl. identical)",restored+created+identical,gameFailed,skipped,p.items.size()-accounted-gameFailed)+
+  outcomeCounts("Mii database",miiOk,miiFailed,miiSkip,miiNotRun)+
+  outcomeCounts("Disc listings",listingAdded+listingPreserved,listingFailed,listingSkipped,p.listingReady+p.listingPreserved+p.listingSkipped-listingAdded-listingPreserved-listingSkipped-listingFailed)+"Snapshot: "+p.source+"\nMiis: "+mii+"\n"+
   "Existing/empty restored: "+std::to_string(restored)+"\nNew saves created: "+std::to_string(created)+"\nAlready identical: "+std::to_string(identical)+"\nUnsupported skipped: "+std::to_string(skipped)+"\n"+
   "Disc listings added: "+std::to_string(listingAdded)+"\nEmpty-signature originals added: "+std::to_string(listingUnsignedAdded)+"\nDisc content preserved: "+std::to_string(listingPreserved)+"\nDisc listing skips: "+std::to_string(listingSkipped)+"; failed: "+std::to_string(listingFailed)+"\n"+
   "Failures: "+std::to_string(failed)+"; saves unfinished: "+std::to_string(p.items.size()-accounted)+"\n"+
@@ -1253,7 +1373,7 @@ static void header(const string& s){clear();
 #elif defined(LISTING_RECOVERY_APP)
  printf(" SaveBridge Listing Test 0.3.1  |  %s\n",s.c_str());
 #else
- printf(" SaveBridge Wii 0.3.1  |  %s\n",s.c_str());
+ printf(" SaveBridge Wii 0.3.2  |  %s\n",s.c_str());
 #endif
  printf(" --------------------------------------------------------\n\n");}
 static void waitReturn(){printf("\nA/B: return   HOME: exit\n");for(;;){auto k=key();if(k==HOME){quit=true;return;}if(k==A||k==B)return;}}
@@ -1285,10 +1405,10 @@ static vector<string> wrapLines(const string& text,int width){
 static void waitScanResult(const string& title,const ScanResult& result,const string& filename){
  string report=saveScanReport(result,filename);
  int cols,rows;consoleSize(cols,rows);int pageSize=std::max(6,rows-8);
- auto lines=wrapLines(result.summary+"\n"+report,cols-2);
+ auto lines=wrapLines(result.summary+"\n"+report+(result.details.empty()?"":"\n\nDetails:\n"+result.details),cols-2);
  int pages=(lines.size()+pageSize-1)/pageSize,page=0;
  auto draw=[&](bool ready){
-  header(title);printf(" %s  |  Page %d/%d\n\n",result.complete?"COMPLETE":"CHECK RESULTS",page+1,pages);
+  header(title);printf(" %s  |  Page %d/%d\n\n",result.complete?(result.warnings?"COMPLETE WITH WARNINGS":"COMPLETE"):"STOPPED / INCOMPLETE",page+1,pages);
   for(int i=page*pageSize;i<std::min<int>((page+1)*pageSize,lines.size());++i)printf(" %s\n",lines[i].c_str());
   printf("\n %s\n",ready?"D-pad: pages   B: menu   HOME: exit":"Release all buttons...");fflush(stdout);
  };
@@ -1621,8 +1741,8 @@ static void prepareOutput(const string& device){
  if(outputReady)return;
  if(device.rfind("usb",0)==0)usbWritesAllowed=true;
  for(auto& folder:vector<string>{root,join(root,"import"),join(root,"backups"),join(root,"rollback")})mk(folder);
- logPath=join(root,"diagnostics_v0301.txt");
- logLine("---- SaveBridge 0.3.1 session ----");logLine(detectionLog);
+ logPath=join(root,"diagnostics_v0302.txt");
+ logLine("---- SaveBridge 0.3.2 session ----");logLine(detectionLog);
  logLine("Mounted device "+device+"; root "+root+"; IOS "+std::to_string(IOS_GetVersion())+"; NAND access "+(canRestore?"enabled":"not enabled"));
  if(externalIoFault)die("Storage initialization failed");
  outputReady=true;
@@ -1632,21 +1752,20 @@ static bool confirmBackup(const string& msg){
  waitNeutral();if(quit)return false;printf("\nA: continue   B: cancel   HOME: exit\n");fflush(stdout);
  for(;;){auto k=key();if(k==A)return true;if(k==B)return false;if(k==HOME){quit=true;return false;}}
 }
-static string gameMenuLabel(const string& t){
- string label=titleLabel(t);
- string code=label.substr(18,4),name=label.size()>22?label.substr(23):"";
- return name.empty()?code+"  |  "+t:code+"  |  "+name;
+static vector<string> gameMenuLabels(const vector<NamedGame>& games){
+ int cols,rows;consoleSize(cols,rows);vector<string> labels;
+ for(auto& g:games){auto code=sbwnames::gameCode(g.id);if(code.empty()||g.id.substr(0,8)!="00010000")code=g.id;string suffix=" ["+code+"]";labels.push_back(fitLine(g.name,std::max(4,cols-5-int(suffix.size())))+suffix);}
+ return labels;
 }
 static string chooseArchive(const string& src,const string& title,bool discOnly=false){
- auto files=fatArchives(src);vector<string> list,paths;
- for(auto& n:files){if(discOnly&&n.substr(0,8)!="00010000")continue;paths.push_back(join(src,n));list.push_back(gameMenuLabel(n.substr(0,16)));}
- if(list.empty())die("No matching game archives");
- int sel=menu(title,list);return sel<0?"":paths[sel];
+ header("Reading backup game names");
+ auto games=namedArchiveGames(src,discOnly);if(games.empty())die("No matching game archives");
+ int sel=menu(title,gameMenuLabels(games));return sel<0?"":games[sel].path;
 }
 static void showTitles(){
- auto ts=titles();vector<string> list;for(auto& t:ts)list.push_back(gameMenuLabel(t));
- if(list.empty()){header("Installed save titles");progress("No initialized game saves found.");waitReturn();}
- else menu("Installed save titles",list);
+ header("Reading installed game names");auto games=namedInstalledGames();
+ if(games.empty()){header("Installed save titles");progress("No initialized game saves found.");waitReturn();}
+ else{int sel=menu("Installed save titles",gameMenuLabels(games));if(sel>=0){header("Installed game details");progress(sbwnames::fullLabel(games[sel].id,games[sel].banner));waitReturn();}}
 }
 static void restoreOne(const string& device){
  ensureWritable();string src=chooseSource();if(src.empty())return;
@@ -1655,24 +1774,31 @@ static void restoreOne(const string& device){
  auto gp=planGameRestore(file,hasUID?&uids:nullptr);auto plan=gp.save;
  if(!eligible(plan.state))die(planLabel(plan.state));
  bool create=plan.state==SaveState::MissingTitle||plan.state==SaveState::MissingData;
+ string display=archiveLabel(file,plan.title);
  string listing=gp.listing==ListingState::NotApplicable?"":("\n"+string(listingLabel(gp.listing)));
- if(confirm(string(create?"Create missing save for ":"Restore save for ")+titleLabel(plan.title)+"?\nSource: "+file+listing,gp.listing==ListingState::ReadyUnsigned)){
-  header("Game save restore");prepareOutput(device);prepareRestore();
-  UidTable fresh;bool readable=false;try{fresh=loadUidTable();readable=true;}catch(...){}
-  auto check=planGameRestore(file,readable?&fresh:nullptr);
-  if(check.save.title!=plan.title||check.save.state!=plan.state||check.save.archiveCrc!=plan.archiveCrc||check.listing!=gp.listing)die("Title state changed since preflight");
-  bool changed=true;
-  if(create)createMissingSave(file,&check.save);else changed=restoreTitle(file,&check.save);
-  if(quit||externalIoFault)die("Save verified; stopped before listing check");
-  string listingJournal;
-  if(listingWillAdd(gp.listing)){
-   auto lr=journalOneListing(src,file,gp.listing);
-   if(!lr.complete){waitScanResult("Listing repair stopped",lr,"game_restore.txt");return;}
-   listingJournal=lr.summary;
-  }else applyListing(file,gp.listing);
-  ScanResult r;r.complete=true;
-  r.summary="Game: "+titleLabel(plan.title)+"\nSave: "+(create?string("Created and verified"):(changed?string("Restored and verified"):string("Already identical")))+"\n"+
-   "Disc listing: "+(listingWillAdd(gp.listing)?string("Added and verified"):string(listingLabel(gp.listing)))+"\n"+listingJournal;
+ if(confirm(string(create?"Create missing save for ":"Restore save for ")+display+"?\nSource: "+file+listing,gp.listing==ListingState::ReadyUnsigned)){
+  header("Game save restore");prepareOutput(device);ScanResult r;
+  bool verified=false,changed=true,listingVerified=false,listingAttempted=false;string issue,listingJournal;
+  try{
+   prepareRestore();
+   UidTable fresh;bool readable=false;try{fresh=loadUidTable();readable=true;}catch(...){}
+   auto check=planGameRestore(file,readable?&fresh:nullptr);
+   if(check.save.title!=plan.title||check.save.state!=plan.state||check.save.archiveCrc!=plan.archiveCrc||check.listing!=gp.listing)die("Title state changed since preflight");
+   if(create)createMissingSave(file,&check.save);else changed=restoreTitle(file,&check.save);
+   verified=true;
+   if(quit||externalIoFault)die("Save verified; stopped before listing check");
+   if(listingWillAdd(gp.listing)){
+    listingAttempted=true;auto lr=journalOneListing(src,file,gp.listing);
+    listingJournal=lr.summary;listingVerified=lr.complete;
+    r.complete=lr.complete;
+   }else{applyListing(file,gp.listing);r.complete=true;r.warnings=gp.listing!=ListingState::NotApplicable&&gp.listing!=ListingState::Preserve;}
+  }catch(const std::exception& e){issue=string("STOP: ")+e.what();}
+  r.summary=outcomeCounts("Game saves",verified?1:0,verified?0:1,0,0)+
+   "Game: "+display+"\n";
+  if(verified)r.summary+="Save: "+(create?string("Created and verified"):(changed?string("Restored and verified"):string("Already identical")))+"\n";
+  if(listingWillAdd(gp.listing))r.summary+=outcomeCounts("Disc listings",listingVerified?1:0,listingAttempted&&!listingVerified?1:0,0,listingAttempted?0:1);
+  else r.summary+="Disc listing: "+string(listingLabel(gp.listing))+"\n";
+  r.summary+=listingJournal+issue+"\n";
   logLine(r.summary);waitScanResult("Game restore results",r,"game_restore.txt");
  }
 }
@@ -1681,14 +1807,24 @@ static void gameMenu(const string& device){
   int x=menu("Game saves",{"Back up a game","Restore a game","Browse installed saves","Back"});
   if(x<0||x==3)return;
   if(x==2)showTitles();
-  else if(x==0){auto ts=titles();vector<string> list;for(auto& t:ts)list.push_back(gameMenuLabel(t));if(list.empty())die("No game saves");
+  else if(x==0){header("Reading installed game names");auto games=namedInstalledGames();auto list=gameMenuLabels(games);if(list.empty())die("No game saves");
    int n=menu("Choose game to back up",list);
-   if(n>=0&&confirmBackup("Back up "+titleLabel(ts[n])+"?")){
-    header("Game backup");prepareOutput(device);string dest=snapshot("backups");auto fresh=backupTitle(ts[n],dest);
-    try{auto uids=loadUidTable();auto proof=captureSaveMeta(join(dest,ts[n]+".sbw"),uids,&fresh);progress("Ownership metadata saved.");
-     if(ts[n].substr(0,8)=="00010000"){if(captureDiscMeta(join(dest,ts[n]+".sbw"),uids,&proof))progress("Original TMD saved (empty signature).");}
-    }catch(const std::exception& e){progress(string("Optional metadata: ")+e.what());}
-    progress("Snapshot: "+dest);waitReturn();
+   if(n>=0&&confirmBackup("Back up "+sbwnames::fullLabel(games[n].id,games[n].banner)+"?")){
+    header("Game backup");prepareOutput(device);string dest=snapshot("backups");
+    ScanResult r;bool saved=false,ownership=false,tmd=false;string issue;
+    bool disc=games[n].id.substr(0,8)=="00010000";
+    try{
+     auto fresh=backupTitle(games[n].id,dest);saved=true;
+     try{
+      auto uids=loadUidTable();auto proof=captureSaveMeta(fresh.file,uids,&fresh);ownership=true;
+      if(disc){bool empty=captureDiscMeta(fresh.file,uids,&proof);tmd=true;if(empty)r.details+="Original TMD has empty signature.\n";}
+     }catch(const std::exception& e){issue=string("Optional metadata unavailable: ")+e.what();}
+     r.complete=!externalIoFault;r.warnings=!ownership||(disc&&!tmd);
+    }catch(const std::exception& e){issue=string("STOP: ")+e.what();}
+    r.summary=outcomeCounts("Game archives",saved?1:0,saved?0:1,0,0)+"Game: "+sbwnames::fullLabel(games[n].id,games[n].banner)+"\nSnapshot: "+dest+"\n";
+    if(saved){r.summary+="Ownership metadata: "+string(ownership?"verified":"unavailable")+"\n";if(disc)r.summary+="Disc listing metadata: "+string(tmd?"verified":"unavailable")+"\n";}
+    if(!issue.empty())r.summary+=issue+"\n";
+    waitScanResult("Game backup results",r,"game_backup.txt");
    }
   }else if(x==1)restoreOne(device);
  }
@@ -1705,15 +1841,20 @@ static void miiMenu(const string& device){
   if(x<0||x==4)return;
   if(x==2)inspectMiis(loadNandDB());
   else if(x==3){string src=chooseSource();if(!src.empty())inspectMiis(readDBRaw(join(src,"RFL_DB.dat")));}
-  else if(x==0){if(confirmBackup("Back up the complete Mii database?")){header("Mii backup");prepareOutput(device);backupMii(join(snapshot("backups"),"RFL_DB.dat"));waitReturn();}}
+  else if(x==0){if(confirmBackup("Back up the complete Mii database?")){header("Mii backup");prepareOutput(device);string dest=snapshot("backups");ScanResult r;
+   try{bool valid=backupMii(join(dest,"RFL_DB.dat"));r.complete=true;r.warnings=!valid;r.summary=outcomeCounts("Mii database",valid?1:0,valid?0:1,0,0)+(valid?"Database copied and validated.":"Raw copy retained; validation failed. Do not restore.");}
+   catch(const std::exception& e){r.summary=outcomeCounts("Mii database",0,1,0,0)+string("STOP: ")+e.what();}
+   r.summary+="\nSnapshot: "+dest+"\n";waitScanResult("Mii backup results",r,"mii_backup.txt");}}
   else if(x==1){
    ensureWritable();string src=chooseSource();if(src.empty())continue;string db=join(src,"RFL_DB.dat");
    MiiMode mode;if(!chooseMiiMode(mode,false))continue;
    auto plan=previewMii(db,mode);
    string warning=mode==MiiMode::Replace?"Destination-only Miis will be replaced.":"Existing slots and IDs stay unchanged. ID conflicts keep the destination Mii. No Parade merge.";
    if(confirm(miiPlanSummary(plan)+"\n"+warning+"\nSource: "+db,mode==MiiMode::Merge)){
-    header("Mii restore");prepareOutput(device);prepareRestore();bool changed=restoreMii(db,mode,&plan);
-    ScanResult r;r.complete=true;r.summary=miiPlanSummary(plan)+"\n"+(changed?"Database installed and verified.":"Database unchanged.")+"\n";r.details=plan.details;waitScanResult("Mii restore results",r,"mii_restore.txt");
+    header("Mii restore");prepareOutput(device);ScanResult r;
+    try{prepareRestore();bool changed=restoreMii(db,mode,&plan);r.complete=true;r.summary=outcomeCounts("Mii database",1,0,0,0)+miiPlanSummary(plan)+"\n"+(changed?"Database installed and verified.":"Database unchanged.")+"\n";r.details=plan.details;}
+    catch(const std::exception& e){r.summary=outcomeCounts("Mii database",0,1,0,0)+string("STOP: ")+e.what()+"\n";}
+    waitScanResult("Mii restore results",r,"mii_restore.txt");
    }
   }
  }
@@ -1722,8 +1863,8 @@ static void diagnosticsMenu(const string& device){
  while(!quit&&!externalIoFault){
   int x=menu("Diagnostics",{"Test storage","Test NAND staging","USB I/O details","Storage detection details","Back"});
   if(x<0||x==4)return;
-  if(x==0){if(confirmBackup("Run the optional write/read/list storage test?")){header("Storage diagnostic");prepareOutput(device);storageProbe(device);printUsbStats();waitReturn();}}
-  else if(x==1){if(confirm("Run the temporary NAND staging test? The active Mii database will not be replaced.")){header("NAND staging test");prepareOutput(device);probeNand();waitReturn();}}
+  if(x==0){if(confirmBackup("Run the optional write/read/list storage test?")){header("Storage diagnostic");prepareOutput(device);storageProbe(device);printUsbStats();ScanResult r;r.complete=true;r.summary=outcomeCounts("Storage test",1,0,0,0)+"Write, readback and directory listing verified.\n";waitScanResult("Storage test results",r,"storage_test.txt");}}
+  else if(x==1){if(confirm("Run the temporary NAND staging test? The active Mii database will not be replaced.")){header("NAND staging test");prepareOutput(device);probeNand();ScanResult r;r.complete=true;r.summary=outcomeCounts("NAND staging test",1,0,0,0)+"Temporary staging and cleanup verified.\n";waitScanResult("Staging test results",r,"staging_test.txt");}}
   else if(x==2){header("USB I/O details");printUsbStats();waitReturn();}
   else if(x==3){
    int cols,rows;consoleSize(cols,rows);
@@ -1744,14 +1885,14 @@ static void advancedMenu(const string& device){
    if(!exists(file+".tmdmeta"))die("Missing .tmdmeta. Capture source metadata on the original Wii first.");
    auto uids=loadUidTable();auto gp=planGameRestore(file,&uids);
    if(gp.save.state!=SaveState::Existing||!listingWillAdd(gp.listing))die("Listing repair requires an installed save and absent content: "+string(listingLabel(gp.listing)));
-   if(confirm("Copy ONLY the original disc title metadata for "+titleLabel(gp.save.title)+"?\n"+listingLabel(gp.listing)+"\nNo overwrite of an existing content folder. Check Data Management BEFORE launching the game.",gp.listing==ListingState::ReadyUnsigned)){
+   if(confirm("Copy ONLY the original disc title metadata for "+archiveLabel(file,gp.save.title)+"?\n"+listingLabel(gp.listing)+"\nNo overwrite of an existing content folder. Check Data Management BEFORE launching the game.",gp.listing==ListingState::ReadyUnsigned)){
     header("Disc listing repair");prepareOutput(device);prepareRestore();
     auto check=planGameRestore(file,&uids);
     if(check.save.archiveCrc!=gp.save.archiveCrc||check.save.title!=gp.save.title||check.save.state!=gp.save.state||check.listing!=gp.listing)die("Listing changed since preflight");
     auto r=journalOneListing(src,file,gp.listing,false);waitScanResult("Disc listing repair results",r,"listing_repair.txt");
    }
   }
-  else if(x==3){string src=chooseSource();if(!src.empty()){auto files=fatArchives(src);vector<string> list;for(auto& n:files)list.push_back(gameMenuLabel(n.substr(0,16)));if(list.empty())list.push_back("(No game archives)");menu("Backup game archives",list);}}
+  else if(x==3){string src=chooseSource();if(!src.empty()){header("Reading backup game names");auto games=namedArchiveGames(src);if(games.empty()){header("Backup game archives");progress("No game archives.");waitReturn();}else{int i=menu("Backup game archives",gameMenuLabels(games),"A: details    B: back");if(i>=0){header("Backup game details");progress(sbwnames::fullLabel(games[i].id,games[i].banner));progress("Archive: "+games[i].path);progress("Name source: "+string(games[i].banner.empty()?(sbwnames::databaseName(games[i].id).empty()?"ID fallback":"Offline database"):"Save banner"));progress("Preview only; use Check backup to validate.");waitReturn();}}}}
   else if(x==4)diagnosticsMenu(device);
  }
 }
@@ -1805,7 +1946,7 @@ int main(int argc,char** argv){
 #elif defined(LISTING_RECOVERY_APP)
  printf("SaveBridge Listing Test 0.3.1 - TMD-only recovery\n");
 #else
- printf("SaveBridge Wii 0.3.1 - initializing IOS access...\n");
+ printf("SaveBridge Wii 0.3.2 - initializing IOS access...\n");
 #endif
  fflush(stdout);
  // IMPORTANT: patch_ahbprot_reset() calls IOS_ReloadIOS(). Any live USB
@@ -1893,6 +2034,8 @@ int main(int argc,char** argv){
    if(externalIoFault)die("Storage read fault during detection");
    int init=ISFS_Initialize();if(init<0)die("ISFS initialization failed "+std::to_string(init));
    isfsReady=true;
+   loadOptionalTitleDatabase();
+   if(externalIoFault)die("Storage I/O fault while reading optional titles");
 #ifdef NAND_INSPECTOR
    canRestore=false;stagePassed=false;
    while(!quit&&!externalIoFault){
@@ -1935,7 +2078,7 @@ int main(int argc,char** argv){
      }else if(i==2)gameMenu(dev[d]);
      else if(i==3)miiMenu(dev[d]);
      else if(i==4)advancedMenu(dev[d]);
-    }catch(const std::exception& e){logLine(string("ERROR: ")+e.what());header("Operation failed");progress(e.what());waitReturn();}
+    }catch(const std::exception& e){logLine(string("ERROR: ")+e.what());header("Operation failed");progress("Task stopped: 1 error. Review details before retrying.");progress(e.what());waitReturn();}
    }
  #endif
    if(externalIoFault){lockRestores();header("Storage I/O stopped");printUsbStats();progress("Exit and preserve your backups. No further restores.");waitReturn();}

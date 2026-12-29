@@ -1,13 +1,19 @@
-# SaveBridge Wii v0.3.1 Beta
+# SaveBridge Wii v0.3.2 Beta — Game Name and Results Update
 
-First public beta of SaveBridge Wii, a homebrew backup and migration tool for the original Nintendo Wii.
+This pre-release focuses on browsing existing game saves and understanding operation results. No backup or sidecar format changed.
 
-**Highlights:** bulk backup/restore, individual game saves, eligible missing-save creation, Mii Replace/Merge, original disc listing metadata, verified rollback and improved USB workflow.
+## New in v0.3.2
 
-**Hardware results:** real-console testing demonstrated Wii Sports record migration, missing-save creation, bulk restoration, Data Management recovery, and successful Mii Merge. Repeating the same merge added zero Miis.
+- Read human-readable game names from save banners in NAND and existing SBW1 archives, with a built-in offline title database and ID fallback.
+- Alphabetically sorted game selection lists, with IDs preserved and archive details available in Tools → Browse backup games.
+- Optional offline `savebridge/titles.txt` (GameTDB-style title lines) for additional common or custom disc-game IDs.
+- Names in individual and bulk progress, preflight, and reports.
+- Clear success, failure, skip and not-attempted counts; distinguish verified saves from optional ownership and disc listing metadata, and Mii database results. Failed restores still stop immediately.
 
-**Installation:** extract the Homebrew ZIP to the root of a FAT32 SD card or USB drive and launch SaveBridge Wii from the Homebrew Channel (IOS58/AHB access). Keep existing savebridge backups intact.
+## Install
 
-**Important:** experimental software writes to NAND. Make a verified full destination NAND backup and have a recovery method before restoring. Some games use console-bound data or need first launch for listing visibility. The destination game must have a registered UID. Read the README for limitations. Do not use a fake or downloaded TMD. Do not repeat a failed restore without reviewing the logs.
+Extract the Homebrew ZIP onto the root of a FAT32 SD card or USB drive. Replace only the existing `apps/savebridge_wii/` app files. Keep your `savebridge/` folder and existing snapshots. Launch SaveBridge Wii in the Homebrew Channel (IOS58/AHB access).
 
-The release executable is the exact v0.3.1 build tested by the developer tester. Host tests are available in the source tree. No personal Wii files are included.
+**Safety:** this remains experimental software with real NAND writes. Make a verified full destination NAND backup and have a working recovery method before restoring. Existing restore eligibility, ownership checks, CRC verification and rollback rules remain in place. Display names are not proof of archive integrity. Some games still require first launch or have console-bound progress.
+
+**Testing:** the v0.3.2 source passed all 11 synthetic host-test suites and a Wii-target build; unlike the prior public release, the new build has not yet been tested on a physical Wii. Start with read-only browsing/preflight and a test backup before attempting any restore.

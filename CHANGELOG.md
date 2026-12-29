@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.2 Beta — Game Name and Results Update
+
+- Resolve names from installed and archived Wii save banners, with a curated offline ID database, optional user-supplied title list, and unknown-ID fallback.
+- Alphabetical individual backup/restore and browse lists; show the original title ID and full archive path in details.
+- Display names in progress, preflight and reports; retain original journal IDs and unchanged SBW1/metadata formats.
+- Paged completion summaries with explicit successful, failed, skipped and not-attempted counts; distinguish saves, Miis and optional metadata/listing work.
+- New synthetic tests for UTF-16BE banners, fallback, sorted selection, old archive compatibility and result accounting. No new real-console testing.
+
 ## v0.3.1 Beta — first public release candidate
 
 - Replace and Merge Mii restore modes in individual and bulk restore.

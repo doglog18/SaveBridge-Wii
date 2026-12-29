@@ -36,6 +36,7 @@ int main(int argc,char** argv){
  }
  putfile(nandRoot+"/sys/uid.sys",srcUids);
  auto backup=backupEverything();assert(backup.complete);assert(backup.summary.find("Game archives saved: 4/4")!=string::npos);
+ assert(backup.summary.find("Game archives results:\n  Successful: 4  |  Failed: 0\n  Skipped: 0  |  Not attempted: 0")!=string::npos);
  assert(backup.summary.find("Ownership ready: 4")!=string::npos);assert(backup.summary.find("Disc TMD ready: 4")!=string::npos);
  assert(backup.summary.find("Empty-signature originals: 1")!=string::npos);
  assert(emptyDiscSignature(mockTmd(ids[0])));
@@ -57,6 +58,7 @@ int main(int argc,char** argv){
  auto p=planBatch(snapshot);assert(p.ready==1&&p.create==2&&p.skip==1&&p.hasMii);
  assert(p.listingReady==3&&p.listingUnsigned==1&&p.listingPreserved==0&&p.listingSkipped==0);
  auto r=restoreBatch(p);assert(r.complete&&stagePassed);assert(r.summary.find("New saves created: 2")!=string::npos);
+ assert(r.summary.find("Game saves (incl. identical) results:\n  Successful: 3  |  Failed: 0\n  Skipped: 1  |  Not attempted: 0")!=string::npos);
  assert(r.summary.find("Already identical: 1")!=string::npos);assert(r.summary.find("Unsupported skipped: 1")!=string::npos);
  assert(r.summary.find("Disc listings added: 3")!=string::npos);assert(r.summary.find("Empty-signature originals added: 1")!=string::npos);
  assert(getfile(pathFor(DB))==original);assert(!fs::exists(pathFor(titlePath(ids[2]).c_str())));
@@ -110,6 +112,7 @@ int main(int argc,char** argv){
  putfile(other+".tmdmeta",good);p=planBatch(snapshot);assert(p.listingReady==1);
  failRenameTo=otherContent;r=restoreBatch(p);assert(!r.complete&&!canRestore&&!stagePassed);
  assert(r.summary.find("Disc listing skips: 0; failed: 1")!=string::npos);
+ assert(r.summary.find("Disc listings results:\n  Successful: 2  |  Failed: 1")!=string::npos);
  mustAbsent(otherContent);mustAbsent(np(otherBase,"sbwtmd"));verifyAttr(np(otherBase,"data"),dstAttrs[3]);
  mk(root+"/verify_test");backupTitle(ids[3],root+"/verify_test");
  assert(filesEqual(other,root+"/verify_test/"+ids[3]+".sbw"));
@@ -121,6 +124,7 @@ int main(int argc,char** argv){
  r=restoreBatch(p);assert(!r.complete&&!stagePassed&&!canRestore);
  assert(!fs::exists(pathFor(target.c_str())));assert(!fs::exists(pathFor(otherBase.c_str())));
  assert(r.summary.find("Failures: 1")!=string::npos);
+ assert(r.summary.find("Game saves (incl. identical) results:\n  Successful: 1  |  Failed: 1\n  Skipped: 0  |  Not attempted: 2")!=string::npos);
  assert(getfile(nandRoot+"/sys/uid.sys")==dstUids);
  // Exercise the shared individual plan, automatic preparation, save
  // creation and listing repair as a single operation, before launching game.
