@@ -1,3 +1,10 @@
+# SaveBridge Wii 0.4.3 Beta
+
+On Dolphin, a newly installed disc listing can inherit default permissions during a directory move. SaveBridge now restores the verified 3/3/0 permissions when they become 3/3/3. It checks the directory, TMD bytes, metadata and game save before accepting the installation. Existing listings are preserved. Other attribute mismatches still trigger rollback. Diagnostics include expected and observed values in diagnostics_v0403.txt.
+
+Use a verified NAND backup before restoring. This beta has no physical Wii validation. Archive formats are unchanged.
+
+
 # SaveBridge Wii v0.4.2 Beta — Eight-Cover Default Grid
 
 The tester reported v0.4.1 working on physical Wii hardware. This build makes the cover grid the default game-selection interface without changing any NAND/backup engine, archive format, or restore confirmation.

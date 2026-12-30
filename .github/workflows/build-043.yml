@@ -1,0 +1,24 @@
+name: Wii 0.4.3 beta build
+on:
+  push:
+    branches: [fix/nand-listing-043-beta]
+permissions:
+  contents: read
+jobs:
+  wii:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make -j2 && sha256sum apps/savebridge_wii/boot.dol
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SaveBridge-Wii-v0.4.3-beta
+          path: |
+            apps/savebridge_wii/
+            LICENSE*
+            *.md
+          if-no-files-found: error
+

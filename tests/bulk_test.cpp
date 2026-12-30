@@ -30,8 +30,8 @@ int main(int argc,char** argv){
   Attr a{srcUid,group,0,3,1,0},mapped=a;mapped.owner=dstUid;srcAttrs.push_back(a);dstAttrs.push_back(mapped);
   assert(ISFS_CreateDir(base.c_str(),0,3,3,3)==0);setAttr(base,{0,0,0,3,3,3});
   assert(ISFS_CreateDir(data.c_str(),0,3,3,3)==0);setAttr(data,a);assert(readArchive(arc,data,&a)==t);
-  assert(ISFS_CreateDir(content.c_str(),0,3,3,3)==0);setAttr(content,{0,0,0,3,3,3});
-  string p=np(content,"title.tmd");assert(ISFS_CreateFile(p.c_str(),0,3,3,3)==0);setAttr(p,{0,0,0,3,3,3});
+  assert(ISFS_CreateDir(content.c_str(),0,3,3,3)==0);setAttr(content,{0,0,0,3,3,0});
+  string p=np(content,"title.tmd");assert(ISFS_CreateFile(p.c_str(),0,3,3,3)==0);setAttr(p,{0,0,0,3,3,0});
   auto tmd=mockTmd(t);putfile(pathFor(p.c_str()),string((char*)tmd.data(),tmd.size()));
  }
  putfile(nandRoot+"/sys/uid.sys",srcUids);
@@ -61,7 +61,13 @@ int main(int argc,char** argv){
  canRestore=true;stagePassed=false;
  auto p=planBatch(snapshot);assert(p.ready==1&&p.create==2&&p.skip==1&&p.hasMii);
  assert(p.listingReady==3&&p.listingUnsigned==1&&p.listingPreserved==0&&p.listingSkipped==0);
- auto r=restoreBatch(p);assert(r.complete&&stagePassed);assert(r.summary.find("New saves created: 2")!=string::npos);
+ mockListingDolphin=true;
+ resetListingOnMove=np(titlePath(ids[1]),"content");
+ auto r=restoreBatch(p);assert(r.complete&&stagePassed);
+ assert(resetListingOnMove.empty());
+ verifyAttr(np(titlePath(ids[1]),"content"),{0,0,0,3,3,0});
+ verifyAttr(np(np(titlePath(ids[1]),"content"),"title.tmd"),{0,0,0,3,3,0});
+ mockListingDolphin=false;assert(r.summary.find("New saves created: 2")!=string::npos);
  assert(r.summary.find("Game saves (incl. identical) results:\n  Successful: 3  |  Failed: 0\n  Skipped: 1  |  Not attempted: 0")!=string::npos);
  assert(r.summary.find("Already identical: 1")!=string::npos);assert(r.summary.find("Unsupported skipped: 1")!=string::npos);
  assert(r.summary.find("Disc listings added: 3")!=string::npos);assert(r.summary.find("Empty-signature originals added: 1")!=string::npos);
@@ -82,6 +88,15 @@ int main(int argc,char** argv){
  // no changes to the actual game save.
  string unsignedArc=join(snapshot,ids[0]+".sbw"),unsignedContent=np(titlePath(ids[0]),"content");
  removeTree(unsignedContent);
+ resetListingOnMove=unsignedContent;
+ fails([&]{repairDiscListing(unsignedArc);});mustAbsent(unsignedContent);
+ assert(resetListingOnMove.empty());
+ mockListingDolphin=true;
+ resetListingOnMove=unsignedContent;
+ failSetAttrAt=np(unsignedContent,"title.tmd");
+ fails([&]{repairDiscListing(unsignedArc);});mustAbsent(unsignedContent);
+ assert(failSetAttrAt.empty()&&canRestore);
+ mockListingDolphin=false;
  auto uu=loadUidTable();auto up=planGameRestore(unsignedArc,&uu);
  assert(up.listing==ListingState::ReadyUnsigned);
  // New local progress is deliberately different from the old source archive.

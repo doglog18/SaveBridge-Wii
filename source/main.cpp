@@ -267,7 +267,7 @@ static void storageProbe(const string& device){
  string p=join(root,"storage_test.txt");
  // Never overwrite an existing test, so every run proves a new write.
  for(unsigned i=1;exists(p);i++){if(i>9999)die("Too many storage test files");p=join(root,"storage_test_"+std::to_string(i)+".txt");}
- string msg="SaveBridge Wii v0.4.2 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
+ string msg="SaveBridge Wii v0.4.3 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
  progress("TEST 2/5: open "+p+" for creation");
  {FatFile f(p,"wb");progress("TEST 3/5: write test bytes");f.write(msg.data(),msg.size());progress("TEST 3/5: close/flush test file");f.close();}
  progress("TEST 4/5: reopen and verify bytes");
@@ -797,6 +797,33 @@ static void listingStatus(const string& title){
  (void)title;
 #endif
 }
+// Only a just-installed, byte-verified TMD-only listing may be reconciled.
+// Dolphin can rebuild the destination with default permissions on rename.
+static string listingAttrs(const Attr& a){
+ char buf[100];
+ snprintf(buf,sizeof(buf),"uid=%08x gid=%04x flags=%02x modes=%u/%u/%u",
+          (unsigned)a.owner,(unsigned)a.group,(unsigned)a.flags,
+          (unsigned)a.op,(unsigned)a.gp,(unsigned)a.xp);
+ return buf;
+}
+static void checkMovedListingAttr(const string& path,const Attr& expected){
+ const Attr actual=attrs(path);
+ if(sameAttr(actual,expected))return;
+ const string detail=path+" expected "+listingAttrs(expected)+" actual "+listingAttrs(actual);
+ logLine("Disc listing attribute mismatch: "+detail);
+#ifdef HOST_TEST
+ const bool dolphin=mockListingDolphin;
+#else
+ const bool dolphin=is_dolphin();
+#endif
+ // Never change ownership, flags or broaden access. Other failures roll back.
+ if(!dolphin || actual.owner!=expected.owner || actual.group!=expected.group ||
+    actual.flags!=expected.flags || actual.op!=3 || actual.gp!=3 || actual.xp!=3 ||
+    expected.op!=3 || expected.gp!=3 || expected.xp!=0)
+  die("NAND attribute verification failed: "+detail);
+ setAttr(path,expected);
+ logLine("Disc listing attributes restored and verified: "+path);
+}
 static void repairDiscListing(const string& archive,bool requireArchiveMatch=true){
  ensureStagePassed();u32 crc=0;string t=readArchive(archive,"",nullptr,&crc);
  if(t!=archive.substr(archive.rfind('/')+1,16))die("Archive title/filename mismatch");
@@ -841,8 +868,14 @@ static void repairDiscListing(const string& archive,bool requireArchiveMatch=tru
   throw;
  }
  try{
-  mustAbsent(tmp);if(readDiscTmd(np(content,"title.tmd"),t)!=dm.tmd)die("Installed TMD differs");
-  verifyAttr(content,dm.dir);verifyAttr(np(content,"title.tmd"),dm.file);
+  mustAbsent(tmp);
+  const string installed=np(content,"title.tmd");
+  const vector<string> onlyTmd{"title.tmd"};
+  if(ndir(content)!=onlyTmd||readDiscTmd(installed,t)!=dm.tmd)die("Installed TMD differs");
+  checkMovedListingAttr(content,dm.dir);
+  checkMovedListingAttr(installed,dm.file);
+  if(ndir(content)!=onlyTmd||readDiscTmd(installed,t)!=dm.tmd)die("Installed TMD changed after attribute check");
+  verifyAttr(content,dm.dir);verifyAttr(installed,dm.file);
   // Verify saves remain untouched, including byte-for-byte external archive.
   if(!nandMatchesArchive(t,liveBackup,&a))die("Save verification after TMD move failed");
   verifyAttr(data,a);
@@ -1429,7 +1462,7 @@ static void header(const string& s){clear();guiTitle=s;guiNotes.clear();gui.begi
 #elif defined(LISTING_RECOVERY_APP)
  printf(" SaveBridge Listing Test 0.3.1  |  %s\n",s.c_str());
 #else
- printf(" SaveBridge Wii 0.4.2  |  %s\n",s.c_str());
+ printf(" SaveBridge Wii 0.4.3  |  %s\n",s.c_str());
 #endif
  printf(" --------------------------------------------------------\n\n");}
 static void waitReturn(){
@@ -1894,8 +1927,8 @@ static void prepareOutput(const string& device){
  if(outputReady)return;
  if(device.rfind("usb",0)==0)usbWritesAllowed=true;
  for(auto& folder:vector<string>{root,join(root,"import"),join(root,"backups"),join(root,"rollback")})mk(folder);
- logPath=join(root,"diagnostics_v0402.txt");
- logLine("---- SaveBridge 0.4.2 session ----");logLine(detectionLog);
+ logPath=join(root,"diagnostics_v0403.txt");
+ logLine("---- SaveBridge 0.4.3 session ----");logLine(detectionLog);
  logLine("Mounted device "+device+"; root "+root+"; IOS "+std::to_string(IOS_GetVersion())+"; NAND access "+(canRestore?"enabled":"not enabled"));
  if(externalIoFault)die("Storage initialization failed");
  outputReady=true;
@@ -2344,7 +2377,7 @@ int main(int argc,char** argv){
 #elif defined(LISTING_RECOVERY_APP)
  printf("SaveBridge Listing Test 0.3.1 - TMD-only recovery\n");
 #else
- printf("SaveBridge Wii 0.4.2 - initializing IOS access...\n");
+ printf("SaveBridge Wii 0.4.3 - initializing IOS access...\n");
 #endif
  fflush(stdout);
  // IMPORTANT: patch_ahbprot_reset() calls IOS_ReloadIOS(). Any live USB
@@ -2466,7 +2499,7 @@ int main(int argc,char** argv){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
     dashboardUsage=sp.known&&sp.total?int((sp.total-sp.free)*100.0/sp.total):-1;
-    string status="v0.4.2 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
+    string status="v0.4.3 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
     if(!gui.active())status+=" | "+dashboardSpace;
     int i=menu("Main menu",options,status,last);
     if(i<0||i==7)break;

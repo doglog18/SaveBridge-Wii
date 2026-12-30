@@ -117,7 +117,7 @@ A missing or unsupported listing may still require the game's first launch. On o
 | `savebridge/import/` | Explicit import source |
 | `savebridge/rollback/NNNN/` | Verified original data before replacements |
 | `savebridge/reports/NNNN/` | Preflight and operation reports; restore journal |
-| `savebridge/diagnostics_v0402.txt` | Session diagnostics |
+| `savebridge/diagnostics_v0403.txt` | Session diagnostics |
 
 Point the Wii Remote at dashboard tiles and list rows, then press **A** to select (a brief rumble confirms selection). The D-pad also works without a sensor bar: Up/Down moves through rows, Left/Right switches pages; PLUS/MINUS can also change list pages. **B** goes back/cancels; **HOME** exits from menus. A GameCube controller in port 1 supports D-pad, A, B, R (PLUS), and START (HOME). Pointer input is never sufficient to approve NAND writes: read every confirmation page and press PLUS (GameCube R) on the final page. Long operations must finish normally.
 
@@ -127,7 +127,7 @@ If a display or pointing problem occurs, use the D-pad or the legacy text interf
 
 ## Hardware validation
 
-The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. The tester reported that everything in the v0.4.1 backup-management build worked on their physical Wii. The tester reported that v0.4.2 also appeared to work on their physical Wii. **Testing remains limited to this tester's console(s); v0.4.2 is a beta, not a comprehensive hardware validation.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
+The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. The tester reported that everything in the v0.4.1 backup-management build worked on their physical Wii. The tester reported that v0.4.2 also appeared to work on their physical Wii. **Testing remains limited to this tester's console(s); v0.4.3 is a beta without physical Wii validation, not a comprehensive hardware validation.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
 
 ## Build from source
 

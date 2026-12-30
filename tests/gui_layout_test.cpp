@@ -56,14 +56,14 @@ int main(int argc,char** argv){
  for(int h:{480,576,240}){
   int w=640,stride=w/2;constexpr uint32_t guard=0xabcdef01;std::vector<uint32_t> fb(stride*h+32,guard);
   Surface sf{fb.data()+16,w,h,stride};
-  drawMenu(sf,"Main menu",items,"v0.4.2 Beta | usb: Ready | Restore enabled",1,true,345,158,"24.8 GiB free / 32.0 GiB",22);
+  drawMenu(sf,"Main menu",items,"v0.4.3 Beta | usb: Ready | Restore enabled",1,true,345,158,"24.8 GiB free / 32.0 GiB",22);
   assert(fb.front()==guard&&fb[15]==guard&&fb[fb.size()-16]==guard);
   sf.rect({-100,-100,120,120},white);sf.rect({630,470,100,100},red);
   assert(fb[15]==guard&&fb[fb.size()-16]==guard);
   if(h==480&&argc>1){
    // PPM render from the exact Wii framebuffer renderer. Host inspection only.
    std::vector<uint32_t> plain(fb.begin()+16,fb.end()-16);
-   drawMenu(sf,"Main menu",items,"v0.4.2 Beta | usb: Ready | Restore enabled",0,true,-1,-1,"24.8 GiB free / 32.0 GiB",22);
+   drawMenu(sf,"Main menu",items,"v0.4.3 Beta | usb: Ready | Restore enabled",0,true,-1,-1,"24.8 GiB free / 32.0 GiB",22);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/dashboard.ppm",plain,w,h,stride);
    drawMenu(sf,"Browse backup games",{"Snapshot details","Animal Crossing: City Folk [RUUE]","Mario Kart Wii [RMCE]","New Super Mario Bros. Wii [SMNE]","Super Mario Galaxy 2 [SB4E]","Wii Sports [RSPE]","Wii Sports Resort [RZTE]","Zelda [RZDE]"},"8 game archives | Miis: 25",2,false,300,206);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/browser.ppm",plain,w,h,stride);
