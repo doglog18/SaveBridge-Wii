@@ -6,6 +6,17 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
 
+## Why choose SaveBridge Wii over SaveGame Manager GX?
+
+SaveGame Manager GX is a useful, established save and Mii management tool. SaveBridge Wii is designed specifically to make moving from one original Wii to another easier, with less manual setup and greater control over what happens to your existing data.
+
+- **No need to launch every game first.** SaveGame Manager GX's [documented restore workflow](https://www.wiibrew.org/wiki/SaveGame_Manager_GX#How_to_use) requires an existing save on the destination Wii. SaveBridge can create missing saves directly for eligible, already-registered disc titles with validated source ownership metadata, avoiding the extra step of starting each game solely to create a blank save.
+- **Preserve original Mii identities and data.** Replace mode restores the complete source Mii database byte for byte, including original IDs and slot positions. Merge mode retains existing destination Miis and their IDs, imports missing identities without deliberately overwriting occupied slots, and preserves destination Parade/hidden data. Selective merge lets you choose which Miis to bring over. This is intended to help retain Mii-linked game progress, although individual games' associations are not guaranteed.
+- **Migrate Miis and game saves together.** Use a single backup or restore workflow, or select individual games and Miis as needed.
+- **Know exactly what happened.** Readable game names, optional cover artwork, preflight checks, independent backup verification, detailed success/failure/skip counts, and verified rollback copies make larger migrations easier to manage.
+
+**Important:** Neither tool is a substitute for a verified full NAND backup. SaveBridge does not install games or register missing titles; unsupported titles and some disc listings may still require a first launch. SaveGame Manager GX also supports Mii transfers, and this comparison does not imply that it cannot preserve any Mii data. SaveBridge's emphasis is preserving original identities and giving users explicit replace/merge choices for console-to-console migration.
+
 ## Features
 
 - Graphical dashboard, Wii Remote pointing and button navigation, live progress bars, clear result cards, and selected-volume free space.
