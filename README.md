@@ -1,10 +1,25 @@
 # SaveBridge Wii
 
-**Experimental Wii homebrew for moving game saves and Miis between consoles.**
+**Back up, clone and migrate your Wii game saves and Miis.**
 
 SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or USB storage, and restores them on another original Wii. It can create missing save directories for eligible, already-registered disc titles without first launching the game.
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
+
+## Back up, clone or migrate your Wii saves
+
+Whether you're protecting years of game progress, setting up a second Wii, or replacing an aging console, SaveBridge Wii gives you a single place to manage your saves and Miis.
+
+| What do you want to do? | How SaveBridge Wii helps |
+|---|---|
+| **Back up your Wii saves** | Save individual games, selected games or all supported saves and your Mii database to SD or USB. Keep multiple numbered snapshots and verify their integrity. |
+| **Clone your saves to another Wii** | Copy supported save data and original Mii identities to a second console while leaving the source intact. Restore the entire Mii database or merge Miis with those already on the destination. |
+| **Migrate to a replacement Wii** | Transfer a snapshot of supported game progress and Miis to your replacement console. For eligible, already-registered disc titles, create missing save directories without first starting each game just to make a save. |
+| **Recover lost or changed saves** | Restore a previously saved snapshot or use verified rollback copies to recover supported data after an unwanted change. |
+
+**Back up once, restore to another Wii, and keep the original backup.** Review the preflight and final report to see which items succeeded, failed or were skipped. See [Migrating a Wii](#migrating-a-wii) for the step-by-step process.
+
+Here, cloning means copying supported game saves and Mii data, not duplicating the entire console or NAND. Games, installed channels and console-specific credentials are not cloned. Some titles or game-specific Mii associations may require additional steps or may not transfer.
 
 ## Why choose SaveBridge Wii over SaveGame Manager GX?
 
