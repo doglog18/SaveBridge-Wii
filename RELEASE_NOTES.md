@@ -1,13 +1,22 @@
-# SaveBridge Wii 0.4.4 Beta
+# SaveBridge Wii v0.4.4 Beta
 
-Match backup slots restores source Mii positions even after an earlier merge. Local records and IDs are preserved. Moving a local Mii may affect existing game associations. Check the preview and keep a full NAND backup. Ordinary and selective merges warn about displaced identities. No archive format changes. Physical Wii testing pending.
+## What changed
 
-# SaveBridge Wii 0.4.3 Beta
+- **Match backup slots** keeps all local Miis and restores the positions used by the backup. Choose it during a combined restore or under **Mii Manager → Restore all Miis** to repair an earlier merge.
+- Ordinary and selective merges warn when a Mii would occupy a different slot. Review the move count before confirming. Moving local Miis can affect their links to existing saves.
+- This release includes the v0.4.3 fix for disc listing permissions after a directory move. Eligible saves can appear in Wii Data Management before the first game launch.
 
-On Dolphin, a newly installed disc listing can inherit default permissions during a directory move. SaveBridge now restores the verified 3/3/0 permissions when they become 3/3/3. It checks the directory, TMD bytes, metadata and game save before accepting the installation. Existing listings are preserved. Other attribute mismatches still trigger rollback. Diagnostics include expected and observed values in diagnostics_v0403.txt.
+## Testing
 
-Use a verified NAND backup before restoring. This beta has no physical Wii validation. Archive formats are unchanged.
+The developer reported that v0.4.4 Beta worked on a physical Wii. All 14 host test suites passed. In Dolphin 2612, a fresh merge and a repair both retained 40 Miis and matched all 39 backup positions. Wii Sports Bowling loaded the two tested player records without the Mii removal warning. These checks used emulated SD storage. USB detection failed in Dolphin.
 
+## Installation
+
+Extract **SaveBridge-Wii-v0.4.4-beta.zip** to the root of a FAT32 SD card or USB drive. Launch SaveBridge Wii from the Homebrew Channel. When upgrading, keep your `savebridge/` folder. The archive format is unchanged.
+
+**Before restoring**, make a verified full NAND backup and confirm you have a working recovery method. SaveBridge writes to real NAND.
+
+`boot.dol` SHA-256 `62857c73c538c16e677a00af4d6d16f803b3f5a1300cc0907b4488a7a22733ce`
 
 # SaveBridge Wii v0.4.2 Beta — Eight-Cover Default Grid
 

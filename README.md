@@ -1,12 +1,14 @@
 # SaveBridge Wii
 
-**v0.4.4 Beta** adds Match backup slots. Use this mode for a full migration with linked saves, or in Mii Manager to repair a prior merge. It keeps all local records, including edits with matching IDs, and assigns incoming identities to their original positions. Review the move count before confirming. Moving local Miis can disconnect existing local game records. Back up the destination first. Ordinary Merge keeps local positions and warns about mismatches.
-
 **Back up, clone and migrate your Wii game saves and Miis.**
 
 SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or USB storage, and restores them on another original Wii. It can create missing save directories for eligible, already-registered disc titles without first launching the game.
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
+
+[Download v0.4.4 Beta](https://github.com/doglog18/SaveBridge-Wii/releases/tag/v0.4.4-beta) · [Changelog](CHANGELOG.md)
+
+**Moving saves linked to Miis?** Choose **Match backup slots** to preserve backup positions while keeping all local Miis. To repair an earlier merge, choose **Mii Manager → Restore all Miis → select the original backup → Match backup slots**. Review any moves first. A local game may rely on the current slot of a Mii.
 
 ## Back up, clone or migrate your Wii saves
 
@@ -131,7 +133,9 @@ If a display or pointing problem occurs, use the D-pad or the legacy text interf
 
 ## Hardware validation
 
-The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. The tester reported that everything in the v0.4.1 backup-management build worked on their physical Wii. The tester reported that v0.4.2 also appeared to work on their physical Wii. **Testing remains limited to this tester's console(s); v0.4.4 is a beta without physical Wii validation, not a comprehensive hardware validation.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
+**Physical Wii.** The developer reported that v0.4.4 Beta worked on a physical Wii. Hardware coverage is limited. Compatibility can vary by game, console and IOS configuration.
+
+**Dolphin 2612.** A fresh merge and a repair of an earlier merge each retained 40 Miis and matched all 39 backup positions. Wii Sports Bowling loaded the two tested records without the player removal warning. The tests used emulated SD storage. USB detection failed in Dolphin. All 14 automated host test suites passed.
 
 ## Build from source
 
