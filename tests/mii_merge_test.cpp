@@ -36,6 +36,28 @@ int main(int argc,char** argv){
  fails([&]{makeMiiPlan(src,dst,MiiMode::Replace,&selected);});
  auto repeat=makeMiiPlan(src,merge.result,MiiMode::Merge);assert(!repeat.added&&repeat.result==merge.result&&repeat.identical==4&&repeat.conflicts==2);
  auto full=blank();for(unsigned i=0;i<100;++i)putMii(full,i,"Full",0x80000100+i);finish(full);
+ // Wii Sports binds the player to a slot as well as a CreateID.
+ auto roster=blank(),local=blank(DB_SIZE,42);
+ for(unsigned i=0;i<39;++i)putMii(roster,i,"Player",0x80001000+i);
+ putMii(local,0,"Local",0x80002000);finish(roster);finish(local);
+ auto old=makeMiiPlan(roster,local,MiiMode::Merge);
+ assert(old.moved==1);sameSlot(roster,0,old.result,39);
+ auto fresh=makeMiiPlan(roster,local,MiiMode::MatchSlots);
+ assert(fresh.added==39&&fresh.relocated==1&&fresh.finalCount==40);
+ for(unsigned i=0;i<39;++i)sameSlot(roster,i,fresh.result,i);
+ sameSlot(local,0,fresh.result,39);assert(fresh.result[8000]==42);
+ auto repair=makeMiiPlan(roster,old.result,MiiMode::MatchSlots);
+ assert(!repair.added&&repair.relocated==2&&repair.result==fresh.result);
+ auto again=makeMiiPlan(roster,repair.result,MiiMode::MatchSlots);
+ assert(!again.relocated&&!again.added&&again.result==repair.result);
+ auto cycle=full;
+ for(unsigned i=0;i<3;++i)putMii(cycle,i,"Edited",0x80000100+(i+1)%3);
+ finish(cycle);auto rotate=makeMiiPlan(full,cycle,MiiMode::MatchSlots);
+ assert(rotate.relocated==3&&rotate.conflicts==3&&rotate.finalCount==100);
+ for(unsigned i=0;i<3;++i)sameSlot(cycle,i,rotate.result,(i+1)%3);
+ fails([&]{makeMiiPlan(roster,full,MiiMode::MatchSlots);});
+ fails([&]{makeMiiPlan(src,dst,MiiMode::MatchSlots);}); // ambiguous flags
+ fails([&]{makeMiiPlan(roster,local,MiiMode::MatchSlots,&selected);});
  fails([&]{makeMiiPlan(src,full,MiiMode::Merge);});assert(countMiis(full)==100);
  auto bad=dst;miiRecord(bad,9)[73]=1;finish(bad);fails([&]{makeMiiPlan(src,bad,MiiMode::Merge);});
  bad=src;putMii(bad,8,"Dup",0x80000004);finish(bad);fails([&]{makeMiiPlan(bad,dst,MiiMode::Merge);});
@@ -59,7 +81,11 @@ int main(int argc,char** argv){
  save(pathFor(DB),dst);
  auto selectedPlan=makeMiiPlan(src,dst,MiiMode::Merge,&selected);
  assert(restoreMii(db,MiiMode::Merge,&selectedPlan));assert(loadNandDB()==subset.result&&loadDB(db)==src);
-  fs::remove_all(d);
+ save(pathFor(DB),old.result);save(db,roster);
+ auto aligned=planBatch(root+"/import",MiiMode::MatchSlots);
+ assert(aligned.miiPlan.relocated==2);
+ r=restoreBatch(aligned);assert(r.complete&&loadNandDB()==fresh.result&&loadDB(db)==roster);
+ fs::remove_all(d);
  if(argc==3){
   auto first=loadDB(argv[1]),second=loadDB(argv[2]);auto p=makeMiiPlan(first,second,MiiMode::Merge);
   assert(dbProblem(p.result).empty()&&p.finalCount==p.installed+p.added);

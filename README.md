@@ -6,6 +6,10 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
 
+[Download v0.4.4 Beta](https://github.com/doglog18/SaveBridge-Wii/releases/tag/v0.4.4-beta) · [Changelog](CHANGELOG.md)
+
+**Moving saves linked to Miis?** Choose **Match backup slots** to preserve backup positions while keeping all local Miis. To repair an earlier merge, choose **Mii Manager → Restore all Miis → select the original backup → Match backup slots**. Review any moves first. A local game may rely on the current slot of a Mii.
+
 ## Back up, clone or migrate your Wii saves
 
 Whether you're protecting years of game progress, setting up a second Wii, or replacing an aging console, SaveBridge Wii gives you a single place to manage your saves and Miis.
@@ -43,7 +47,7 @@ SaveGame Manager GX is a useful, established save and Mii management tool. SaveB
 - Back up, restore or browse individual game saves and Miis.
 - Game names from installed/archived save banners, with an offline title database and ID fallback. Individual game lists are sorted alphabetically; original title IDs stay visible.
 - Paged completion reports with successful, failed, skipped and not-attempted totals; separate Mii, save, metadata and listing outcomes.
-- Mii restore modes: **Replace** (exact source database) or **Merge** (preserve destination Miis and import missing identities).
+- Mii restore modes: **Replace** (exact source database), **Merge** (keep occupied local slots), or **Match backup slots** (keep local Miis and reproduce backup positions).
 - Create missing save data for eligible titles using verified source ownership metadata and the destination title UID.
 - Copy original disc listing metadata when eligible, so a restored save may appear in Wii Data Management before first launch.
 - Skip byte-identical saves; verify actual replacements and retain rollback copies.
@@ -90,16 +94,18 @@ Game backup, restore, browsing, rollback game selection and multi-selection open
 
 ### Mii restore modes
 
-| | Replace | Merge |
-|---|---|---|
-| Source database copied byte for byte | Yes | No |
-| Existing destination Miis kept | No | Yes |
-| Incoming original Mii IDs retained | Yes | Yes |
-| Source slot positions | Exact | Preferred when empty |
-| Matching IDs | Source replaces database | Identical skipped; conflicting destination kept |
-| Parade/hidden data | Source | Destination preserved |
+| Behavior | Replace | Merge | Match backup slots |
+|---|---|---|---|
+| Source database copied byte for byte | Yes | No | No |
+| Local Miis retained | No | Yes | Yes |
+| Source positions | Exact | Preferred when empty | Exact |
+| Local positions | Replaced | Unchanged | May move |
+| Matching identities | Source | Local edits retained | Local edits retained |
+| Parade and hidden data | Source | Destination | Destination |
 
-Merge never deliberately changes an occupied destination slot or rewrites a Mii ID. It blocks ambiguous/invalid databases or insufficient space rather than partially importing. The normal database has up to 100 local Mii slots. A differing record with a matching or potentially conflicting CreateID keeps the destination version. Miis with the same name but different identities can coexist. Both modes require compatible, valid initialized source and destination databases. Game-specific associations are not guaranteed.
+Match backup slots is the initial choice for combined restores. It reserves all source positions first, keeps other local records in place where possible, and moves displaced local records into free slots. A different raw ID with conflicting flags stops the operation. Review the relocation count before confirming. A game may depend on both the identity and slot of a player. Restoring a backup position can affect other games on the destination. Preserve a separate backup of both databases and game saves.
+
+Merge never deliberately changes an occupied destination slot or rewrites a Mii ID. It blocks ambiguous/invalid databases or insufficient space rather than partially importing. The normal database has up to 100 local Mii slots. A differing record with a matching or potentially conflicting CreateID keeps the destination version. Miis with the same name but different identities can coexist. All three modes require compatible, valid initialized source and destination databases. Game-specific associations are not guaranteed.
 
 ### Save creation and disc listings
 
@@ -117,7 +123,7 @@ A missing or unsupported listing may still require the game's first launch. On o
 | `savebridge/import/` | Explicit import source |
 | `savebridge/rollback/NNNN/` | Verified original data before replacements |
 | `savebridge/reports/NNNN/` | Preflight and operation reports; restore journal |
-| `savebridge/diagnostics_v0402.txt` | Session diagnostics |
+| `savebridge/diagnostics_v0404.txt` | Session diagnostics |
 
 Point the Wii Remote at dashboard tiles and list rows, then press **A** to select (a brief rumble confirms selection). The D-pad also works without a sensor bar: Up/Down moves through rows, Left/Right switches pages; PLUS/MINUS can also change list pages. **B** goes back/cancels; **HOME** exits from menus. A GameCube controller in port 1 supports D-pad, A, B, R (PLUS), and START (HOME). Pointer input is never sufficient to approve NAND writes: read every confirmation page and press PLUS (GameCube R) on the final page. Long operations must finish normally.
 
@@ -127,7 +133,9 @@ If a display or pointing problem occurs, use the D-pad or the legacy text interf
 
 ## Hardware validation
 
-The developer tester successfully transferred Wii Sports records and Miis between original Wii consoles, created missing game saves, completed a bulk restore and recovered Data Management visibility. On v0.3.1, the tester confirmed Mii Merge worked and a second merge of the same backup added zero Miis. The tester reported v0.3.2 working on a physical Wii. The tester reported that everything in the v0.4.0 graphical build worked on their physical Wii. The tester reported that everything in the v0.4.1 backup-management build worked on their physical Wii. The tester reported that v0.4.2 also appeared to work on their physical Wii. **Testing remains limited to this tester's console(s); v0.4.2 is a beta, not a comprehensive hardware validation.** Prior observations are limited, not a compatibility guarantee. vWii, Wii mini, alternate IOS configurations and all titles have not been comprehensively tested.
+**Physical Wii.** The developer reported that v0.4.4 Beta worked on a physical Wii. Hardware coverage is limited. Compatibility can vary by game, console and IOS configuration.
+
+**Dolphin 2612.** A fresh merge and a repair of an earlier merge each retained 40 Miis and matched all 39 backup positions. Wii Sports Bowling loaded the two tested records without the player removal warning. The tests used emulated SD storage. USB detection failed in Dolphin. All 14 automated host test suites passed.
 
 ## Build from source
 

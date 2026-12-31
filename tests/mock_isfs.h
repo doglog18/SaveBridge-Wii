@@ -15,6 +15,8 @@ using u32=uint32_t;using u16=uint16_t;using u8=uint8_t;using s32=int32_t;
 struct fstats{u32 file_length;u32 file_pos;};
 namespace fs=std::filesystem;
 static std::string nandRoot;
+static bool mockListingDolphin=false;
+static std::string resetListingOnMove;
 static std::string failRenameTo;
 static std::string failReadAfterRenameTo;
 static std::string failOpenOnce;
@@ -42,4 +44,9 @@ static int ISFS_SetAttr(const char* p,u32 o,u16 g,u8 a,u8 q,u8 r,u8 s){if(strlen
 static int ISFS_CreateFile(const char* p,u8 a,u8 q,u8 r,u8 s){if(strlen(p)>=ISFS_MAXPATH)return -101;int fd=open(pathFor(p).c_str(),O_CREAT|O_EXCL|O_WRONLY,0600);if(fd<0)return code();close(fd);mockAttrs[p]={0,0x000f,a,q,r,s};return 0;}
 static int ISFS_CreateDir(const char* p,u8 a,u8 q,u8 r,u8 s){if(strlen(p)>=ISFS_MAXPATH)return -101;if(mkdir(pathFor(p).c_str(),0700))return code();mockAttrs[p]={mockCreateDirOwner,mockCreateDirGroup,a,q,r,s};return 0;}
 static int ISFS_Delete(const char* p){if(strlen(p)>=ISFS_MAXPATH)return -101;if(failDeleteAt==p){failDeleteAt.clear();return -102;}mockAttrs.erase(p);return fs::remove(pathFor(p))?0:-106;}
-static int ISFS_Rename(const char* a,const char* b){if(strlen(a)>=ISFS_MAXPATH||strlen(b)>=ISFS_MAXPATH)return -101;if(fs::path(a).filename()!=fs::path(b).filename())return -101;if(failRenameTo==b){failRenameTo.clear();return -101;}if(fs::exists(pathFor(b)))return -101;std::error_code ec;fs::rename(pathFor(a),pathFor(b),ec);if(ec)return -101;std::map<std::string,MockAttr> moved;std::string old=a;for(auto it=mockAttrs.begin();it!=mockAttrs.end();){if(it->first==old||it->first.rfind(old+"/",0)==0){moved[std::string(b)+it->first.substr(old.size())]=it->second;it=mockAttrs.erase(it);}else ++it;}mockAttrs.insert(moved.begin(),moved.end());if(failReadAfterRenameTo==b){failReadAfterRenameTo.clear();failOpenOnce=std::string(b)+"/"+failReadAfterRenameLeaf;}return 0;}
+static int ISFS_Rename(const char* a,const char* b){if(strlen(a)>=ISFS_MAXPATH||strlen(b)>=ISFS_MAXPATH)return -101;if(fs::path(a).filename()!=fs::path(b).filename())return -101;if(failRenameTo==b){failRenameTo.clear();return -101;}if(fs::exists(pathFor(b)))return -101;std::error_code ec;fs::rename(pathFor(a),pathFor(b),ec);if(ec)return -101;std::map<std::string,MockAttr> moved;std::string old=a;for(auto it=mockAttrs.begin();it!=mockAttrs.end();){if(it->first==old||it->first.rfind(old+"/",0)==0){moved[std::string(b)+it->first.substr(old.size())]=it->second;it=mockAttrs.erase(it);}else ++it;}mockAttrs.insert(moved.begin(),moved.end());if(resetListingOnMove==b){
+ mockAttrs[b].r=3;
+ mockAttrs[std::string(b)+"/title.tmd"].r=3;
+ resetListingOnMove.clear();
+}
+if(failReadAfterRenameTo==b){failReadAfterRenameTo.clear();failOpenOnce=std::string(b)+"/"+failReadAfterRenameLeaf;}return 0;}

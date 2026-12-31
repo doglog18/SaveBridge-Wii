@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.4 Beta — Mii slot preservation
+
+- Added **Match backup slots** for combined restores and repairs of prior merges. The app retains local Miis and previews how many will move.
+- Added warnings for mismatched positions in ordinary and selective merges. The archive format is unchanged.
+- The developer reported success on a physical Wii. In Dolphin, both merge scenarios preserved all 40 Miis and the two tested Wii Sports Bowling records loaded without a removal warning. All 14 host test suites passed.
+
+## v0.4.3 Beta — Disc listing permissions
+
+- Corrected permissions when a directory move changes a new disc listing from 3/3/0 to 3/3/3. SaveBridge verifies the directory, title metadata and save data. Other unexpected changes trigger rollback.
+- In Dolphin, Wii Sports and Super Mario Galaxy appeared in Wii Data Management before first launch.
+
 ## v0.4.2 Beta — Eight-Cover Default Grid
 
 - Game browsing and single/multiple game selection now open the cover grid by default: eight games per page in a 4×2 arrangement.
