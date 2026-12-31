@@ -1,11 +1,11 @@
 # Changelog
 
-## v0.4.5 Beta — Offline Mii portraits
+## v0.4.5 Beta — Mii previews and gender icons
 
-- Portraits use shaded faces, smoother edges and distinct styles for hair, expressions and glasses. The symbol beside each slot shows the gender saved in the Mii record (♂ or ♀).
-
-- Browse installed and backed-up Miis eight at a time. The grid draws approximate portraits locally from stored appearance fields, without artwork files or network access.
-- Use +/- to page, A for slot details, or List for names and IDs. In selected merge, A toggles a physical slot. Selections follow you between pages and views. B cancels before review.
+- Browse installed and backed-up Miis in a 4×2 grid. SaveBridge draws shaded 2D portraits from local appearance data, including hair, expressions and glasses. Each card shows the Mii’s name, original slot and saved gender (♂ or ♀).
+- Press **A** while browsing for slot and ID details. In **Restore selected Miis**, press **A** to toggle a selection. Switch between pages or list and grid views without losing selections.
+- Existing snapshots remain compatible. Portraits require no extra downloads or artwork. [See the new screens](README.md#mii-previews-and-gender-icons).
+- In an isolated Dolphin 2612 profile with emulated SD storage, the grid showed 40 installed Miis and 39 in backup 0002. All 40 installed gender icons matched the stored flags. The selection test stopped before writing a restore. All 15 host test suites passed. Physical Wii testing of v0.4.5 is pending.
 
 ## v0.4.4 Beta — Mii slot preservation
 

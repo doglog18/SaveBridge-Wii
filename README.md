@@ -6,13 +6,13 @@ SaveBridge Wii backs up and restores supported game saves and the Mii database. 
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
 
-[Download v0.4.4 Beta](https://github.com/doglog18/SaveBridge-Wii/releases/tag/v0.4.4-beta) · [Changelog](CHANGELOG.md)
+[Download v0.4.5 Beta](https://github.com/doglog18/SaveBridge-Wii/releases/tag/v0.4.5-beta) · [Mii previews and gender icons](#mii-previews-and-gender-icons) · [Changelog](CHANGELOG.md)
 
 **Moving saves linked to Miis?** Choose **Match backup slots** to preserve backup positions while keeping all local Miis. To repair an earlier merge, choose **Mii Manager → Restore all Miis → select the original backup → Match backup slots**. Review any moves first. A local game may rely on the current slot of a Mii.
 
 ![SaveBridge Wii dashboard with SD status, free space and eight menu tiles](docs/screenshots/home.jpg)
 
-*Screenshots show v0.4.4 Beta running in an isolated Dolphin profile. Select any image to enlarge it.*
+*The portrait grids show v0.4.5 Beta. Earlier screens show v0.4.4 Beta. All screenshots were captured in isolated Dolphin profiles. Select any image to enlarge it.*
 
 ## Back up, clone or migrate your Wii saves
 
@@ -51,6 +51,7 @@ SaveGame Manager GX is a useful, established save and Mii management tool. SaveB
 - Back up, restore or browse individual game saves and Miis.
 - Game names from installed/archived save banners, with an offline title database and ID fallback. Individual game lists are sorted alphabetically; original title IDs stay visible.
 - Paged completion reports with successful, failed, skipped and not-attempted totals; separate Mii, save, metadata and listing outcomes.
+- Offline [Mii previews and gender icons](#mii-previews-and-gender-icons) for installed Miis, snapshots and individual selection.
 - Mii restore modes: **Replace** (exact source database), **Merge** (keep occupied local slots), or **Match backup slots** (keep local Miis and reproduce backup positions).
 - Create missing save data for eligible titles using verified source ownership metadata and the destination title UID.
 - Copy original disc listing metadata when eligible, so a restored save may appear in Wii Data Management before first launch.
@@ -105,7 +106,7 @@ Final result cards stay on screen. Use Left/Right to switch outcome groups (game
 - **Manage Backups → Browse snapshots**: select a backup or import and see game/Mii counts and total top-level file size. Snapshot details show the latest file modification time and number of files. Individual archive details show its name, ID, byte size and modified time. The dates are filesystem timestamps from the original or copied storage, not guaranteed creation times. Old archives require no migration.
 - **Verify Backups**: scan a snapshot independently of destination NAND eligibility. SaveBridge validates each SBW1 archive's complete CRC, structure, safe paths and filename identity, and present ownership/disc sidecars against the matching verified archive. Missing optional metadata is a skip; invalid or orphan sidecars and unfinished .part files fail. For Miis, the main database CRC is checked; the full-file CRC in the original .validation.txt backup report is also checked when present. Without that report, a main-CRC-only warning is shown. CRC is not cryptographic authentication; this scan cannot detect a whole archive that has disappeared from a folder with no manifest. Text reports are written only to SD/USB, never NAND. Use the separate restore preflight before writing.
 - **Game Save Manager → Back up selected games / Restore selected games**: A toggles an individual item, Select all/Clear all is optional, Continue proceeds to review. No Mii or unselected save is included. The existing batch engine rechecks the selected title states and archives and stops on unexpected failures.
-- **Mii Manager → Restore selected Miis**: choose by name and original slot. Only selected records are eligible to merge, existing occupied slots and IDs stay unchanged, and duplicate/conflicting IDs retain destination data. Unselected source Miis and Parade data are not imported. Confirmed source and installed database bytes are rechecked before the normal verified NAND transaction.
+- **Mii Manager → Restore selected Miis**: choose by portrait, name and original slot. Only selected records are eligible to merge, existing occupied slots and IDs stay unchanged, and duplicate/conflicting IDs retain destination data. Unselected source Miis and Parade data are not imported. Confirmed source and installed database bytes are rechecked before the normal verified NAND transaction.
 - **Manage Backups → Rollback Manager**: browse numbered rollback snapshots, verify them, and explicitly restore one existing initialized game or the full Mii database. This creates another verified rollback backup before replacement. A Mii rollback requires the original full-file CRC report. This is not a full NAND undo, title installer or listing reversal; it does not remove newly created titles or restore missing content. A verified full NAND backup and recovery method are required before confirming. Never use ordinary rollback if a NAND staging/recovery path is active.
 - **Manage Backups → Storage information**: selected storage capacity, free and used space, when the mounted filesystem exposes those values. The dashboard also shows the free-space summary and usage bar.
 
@@ -154,6 +155,24 @@ Use a valid PNG up to 2 MiB, with neither dimension above 1,024 pixels and at mo
 #### Navigating the grid
 
 Game backup, restore, browsing and rollback selection open a four-column, two-row grid. Use the pointer or D-pad to move, **A** to select or toggle, and **+ / −** or **Prev / Next** to change pages. Press **Down** from the last row, then **Left / Right** to reach **List** or **Continue**. Use **List** for **Select all** or **Clear all**, then **Cover grid** to return. **HOME** exits. The text-only interface uses lists.
+
+### Mii previews and gender icons
+
+Open **Mii Manager → View installed Miis** to browse the current console or Dolphin profile. Choose **View backup Miis** and pick a snapshot to see who was in that backup.
+
+| Installed Miis | Backed-up Miis |
+| --- | --- |
+| ![Eight installed Miis with slot numbers and gender icons](docs/screenshots/mii-installed.jpg) | ![Last page of a 39-Mii backup showing slots 33 through 39](docs/screenshots/mii-backup.jpg) |
+
+Each card shows a name, the original database slot and a blue ♂ or pink ♀ from the saved gender flag. SaveBridge draws the 2D portraits offline from each record. No artwork folder or internet connection is required. Hair, facial features and glasses are approximations, so check the slot and ID when two Miis look alike.
+
+- Use the Wii Remote pointer or D-pad to highlight a card. Press **+** or **−** to change pages.
+- While browsing, press **A** for the highlighted Mii’s name, slot and ID. Choose **List** to scan names and IDs, then **Portrait grid** to return.
+- Under **Restore selected Miis**, **A** checks or unchecks a Mii. Selections persist between pages and views. Choose **Continue** to review the merge or **B** to cancel.
+
+![Individual Mii selection with slots 9 and 14 checked and Continue showing two selections](docs/screenshots/mii-selected.jpg)
+
+Here, slots 9 and 14 are checked. The blue outline marks the current focus. The green checkmarks show which Miis will be included in the review.
 
 ### Mii restore modes
 
@@ -208,7 +227,9 @@ If a display or pointing problem occurs, use the D-pad or the legacy text interf
 
 **Physical Wii.** The developer reported that v0.4.4 Beta worked on a physical Wii. Hardware coverage is limited. Compatibility can vary by game, console and IOS configuration.
 
-**Dolphin 2612.** A fresh merge and a repair of an earlier merge each retained 40 Miis and matched all 39 backup positions. Wii Sports Bowling loaded the two tested records without the player removal warning. The tests used emulated SD storage. USB detection failed in Dolphin. All 14 automated host test suites passed.
+**v0.4.5 Beta.** In an isolated Dolphin 2612 profile with emulated SD storage, the grid showed 40 installed Miis and 39 in backup 0002. All 40 installed gender icons matched the stored flags. The selection test stopped before writing a restore. All 15 host test suites passed. Physical Wii testing of v0.4.5 is pending.
+
+**v0.4.4 Beta in Dolphin 2612.** A fresh merge and a repair of an earlier merge each retained 40 Miis and matched all 39 backup positions. Wii Sports Bowling loaded the two tested records without the player removal warning. The tests used emulated SD storage. USB detection failed in Dolphin. All 14 automated host test suites passed.
 
 ## Build from source
 
@@ -223,7 +244,7 @@ The result is `apps/savebridge_wii/boot.dol`. Optional recovery utilities can be
 
 ### Host tests
 
-On Linux or WSL with Python 3, a C++17 compiler, pkg-config and libpng-dev (14 public synthetic suites, including backup manager and cover tests):
+On Linux or WSL with Python 3, a C++17 compiler, pkg-config and libpng-dev (15 public synthetic suites, including portrait, backup manager and cover tests):
 
 ```sh
 bash tests/run_host_tests.sh
