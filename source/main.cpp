@@ -267,7 +267,7 @@ static void storageProbe(const string& device){
  string p=join(root,"storage_test.txt");
  // Never overwrite an existing test, so every run proves a new write.
  for(unsigned i=1;exists(p);i++){if(i>9999)die("Too many storage test files");p=join(root,"storage_test_"+std::to_string(i)+".txt");}
- string msg="SaveBridge Wii v0.4.3 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
+ string msg="SaveBridge Wii v0.4.4 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
  progress("TEST 2/5: open "+p+" for creation");
  {FatFile f(p,"wb");progress("TEST 3/5: write test bytes");f.write(msg.data(),msg.size());progress("TEST 3/5: close/flush test file");f.close();}
  progress("TEST 4/5: reopen and verify bytes");
@@ -449,7 +449,8 @@ static bool restoreMii(const string& p,MiiMode mode=MiiMode::Replace,const MiiRe
  }
  clearPair(DBTMPDIR,madeNew,DBOLDDIR,madeOld);
  logLine("Mii restore PASS; mode "+string(miiModeName(mode))+"; byte-for-byte verified; source "+p+"; rollback "+rollback);
- if(mode==MiiMode::Merge)progress(miiPlanSummary(plan)+"\nDestination slots and original Mii IDs preserved.");
+ if(mode==MiiMode::MatchSlots)progress(miiPlanSummary(plan)+"\nBackup slots and local records verified.");
+ else if(mode==MiiMode::Merge)progress(miiPlanSummary(plan)+"\nDestination slots and original Mii IDs preserved.");
  else printf("Restored %d Miis, preserving database order and IDs.\n",countMiis(b));
  return true;
 }
@@ -1368,7 +1369,7 @@ static ScanResult restoreBatch(const BatchPlan& p){
    if(quit||externalIoFault)die("Restore interrupted");
    note("BEGIN Mii database");mii="started; result not verified";uiStage("Restoring Mii database");
    bool changed=restoreMii(join(p.source,"RFL_DB.dat"),p.miiPlan.mode,&p.miiPlan);
-   if(p.miiPlan.mode==MiiMode::Merge){mii=changed?"merged and verified":"no missing Miis; destination unchanged";mii+=" (added "+std::to_string(p.miiPlan.added)+", conflicts kept "+std::to_string(p.miiPlan.conflicts)+")";note(miiPlanSummary(p.miiPlan));if(!p.miiPlan.details.empty())note(p.miiPlan.details);}
+   if(p.miiPlan.mode!=MiiMode::Replace){mii=changed?"merged and verified":"no missing Miis; destination unchanged";mii+=" (added "+std::to_string(p.miiPlan.added)+", conflicts kept "+std::to_string(p.miiPlan.conflicts)+")";note(miiPlanSummary(p.miiPlan));if(!p.miiPlan.details.empty())note(p.miiPlan.details);}
    else mii=changed?"restored and verified":"already identical";
    note("Miis: "+mii);
   }
@@ -1462,7 +1463,7 @@ static void header(const string& s){clear();guiTitle=s;guiNotes.clear();gui.begi
 #elif defined(LISTING_RECOVERY_APP)
  printf(" SaveBridge Listing Test 0.3.1  |  %s\n",s.c_str());
 #else
- printf(" SaveBridge Wii 0.4.3  |  %s\n",s.c_str());
+ printf(" SaveBridge Wii 0.4.4  |  %s\n",s.c_str());
 #endif
  printf(" --------------------------------------------------------\n\n");}
 static void waitReturn(){
@@ -1927,8 +1928,8 @@ static void prepareOutput(const string& device){
  if(outputReady)return;
  if(device.rfind("usb",0)==0)usbWritesAllowed=true;
  for(auto& folder:vector<string>{root,join(root,"import"),join(root,"backups"),join(root,"rollback")})mk(folder);
- logPath=join(root,"diagnostics_v0403.txt");
- logLine("---- SaveBridge 0.4.3 session ----");logLine(detectionLog);
+ logPath=join(root,"diagnostics_v0404.txt");
+ logLine("---- SaveBridge 0.4.4 session ----");logLine(detectionLog);
  logLine("Mounted device "+device+"; root "+root+"; IOS "+std::to_string(IOS_GetVersion())+"; NAND access "+(canRestore?"enabled":"not enabled"));
  if(externalIoFault)die("Storage initialization failed");
  outputReady=true;
@@ -2166,10 +2167,10 @@ static void gameMenu(const string& device){
  }
 }
 static bool chooseMiiMode(MiiMode& mode,bool bulk){
- int selected=menu("Mii restore mode",{"Replace - copy original database","Merge - keep local Miis, add missing","Back"},
-  bulk?"Choose how the combined restore handles Miis":"Choose how to restore Miis",bulk?0:1);
- if(selected<0||selected==2)return false;
- mode=selected==0?MiiMode::Replace:MiiMode::Merge;return true;
+ int selected=menu("Mii restore mode",{"Replace - copy original database","Merge - keep local slots","Match backup slots - keep all Miis","Back"},
+  bulk?"Choose how the combined restore handles Miis":"Choose how to restore Miis",bulk?2:1);
+ if(selected<0||selected>=3)return false;
+ mode=selected==0?MiiMode::Replace:selected==1?MiiMode::Merge:MiiMode::MatchSlots;return true;
 }
 static std::set<unsigned> chooseMiiSlots(const vector<unsigned char>& b){
  if(!dbProblem(b).empty())die("Invalid Mii database");
@@ -2215,8 +2216,8 @@ static void miiMenu(const string& device){
    ensureWritable();string src=chooseSource();if(src.empty())continue;string db=join(src,"RFL_DB.dat");
    MiiMode mode;if(!chooseMiiMode(mode,false))continue;
    auto plan=previewMii(db,mode);
-   string warning=mode==MiiMode::Replace?"Destination-only Miis will be replaced.":"Existing slots and IDs stay unchanged. ID conflicts keep the destination Mii. No Parade merge.";
-   if(confirm(miiPlanSummary(plan)+"\n"+warning+"\nSource: "+db,mode==MiiMode::Merge)){
+   string warning=mode==MiiMode::Replace?"Destination-only Miis will be replaced.":mode==MiiMode::MatchSlots?"Use backup slots for linked games. Keep local edits and all local Miis.":"Existing slots and IDs stay unchanged. ID conflicts keep the destination Mii. No Parade merge.";
+   if(confirm(miiPlanSummary(plan)+"\n"+warning+"\nSource: "+db,mode!=MiiMode::Replace)){
     header("Mii restore");prepareOutput(device);ScanResult r;uiStage("Restoring Mii database");
     try{prepareRestore();bool changed=restoreMii(db,mode,&plan);r.complete=true;r.summary=outcomeCounts("Mii database",1,0,0,0)+miiPlanSummary(plan)+"\n"+(changed?"Database installed and verified.":"Database unchanged.")+"\n";r.details=plan.details;}
     catch(const std::exception& e){r.summary=outcomeCounts("Mii database",0,1,0,0)+string("STOP: ")+e.what()+"\n";}
@@ -2377,7 +2378,7 @@ int main(int argc,char** argv){
 #elif defined(LISTING_RECOVERY_APP)
  printf("SaveBridge Listing Test 0.3.1 - TMD-only recovery\n");
 #else
- printf("SaveBridge Wii 0.4.3 - initializing IOS access...\n");
+ printf("SaveBridge Wii 0.4.4 - initializing IOS access...\n");
 #endif
  fflush(stdout);
  // IMPORTANT: patch_ahbprot_reset() calls IOS_ReloadIOS(). Any live USB
@@ -2499,7 +2500,7 @@ int main(int argc,char** argv){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
     dashboardUsage=sp.known&&sp.total?int((sp.total-sp.free)*100.0/sp.total):-1;
-    string status="v0.4.3 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
+    string status="v0.4.4 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
     if(!gui.active())status+=" | "+dashboardSpace;
     int i=menu("Main menu",options,status,last);
     if(i<0||i==7)break;
@@ -2515,7 +2516,7 @@ int main(int argc,char** argv){
       if(exists(join(src,"RFL_DB.dat"))&&!chooseMiiMode(mode,true))continue;
       header("Restore preflight");prepareOutput(dev[d]);auto plan=planBatch(src,mode);
       if(!plan.hasMii&&!plan.ready&&!plan.create){printf("No eligible files.\n%s",batchPreview(plan).c_str());waitReturn();continue;}
-      if(confirm(batchPreview(plan)+"Restore all eligible saves and add validated missing disc listings? Existing saves may be replaced; unsupported titles are skipped.",plan.listingUnsigned>0||(plan.hasMii&&mode==MiiMode::Merge))){
+      if(confirm(batchPreview(plan)+"Restore all eligible saves and add validated missing disc listings? Existing saves may be replaced; unsupported titles are skipped.",plan.listingUnsigned>0||(plan.hasMii&&mode!=MiiMode::Replace))){
        header("Restore Miis & Game Saves");auto r=restoreBatch(plan);waitScanResult("Restore results",r,"restore.txt");
       }
      }else if(i==2)gameMenu(dev[d]);

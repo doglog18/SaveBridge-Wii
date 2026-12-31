@@ -1,7 +1,7 @@
-name: Wii 0.4.3 beta build
+name: Wii 0.4.4 beta build
 on:
   push:
-    branches: [fix/nand-listing-043-beta]
+    branches: [fix/mii-slots-044-beta]
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,7 @@ jobs:
       - run: make -j2 && sha256sum apps/savebridge_wii/boot.dol
       - uses: actions/upload-artifact@v4
         with:
-          name: SaveBridge-Wii-v0.4.3-beta
+          name: SaveBridge-Wii-v0.4.4-beta
           path: |
             apps/savebridge_wii/
             LICENSE*

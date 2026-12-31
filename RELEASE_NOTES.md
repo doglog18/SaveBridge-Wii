@@ -1,3 +1,7 @@
+# SaveBridge Wii 0.4.4 Beta
+
+Match backup slots restores source Mii positions even after an earlier merge. Local records and IDs are preserved. Moving a local Mii may affect existing game associations. Check the preview and keep a full NAND backup. Ordinary and selective merges warn about displaced identities. No archive format changes. Physical Wii testing pending.
+
 # SaveBridge Wii 0.4.3 Beta
 
 On Dolphin, a newly installed disc listing can inherit default permissions during a directory move. SaveBridge now restores the verified 3/3/0 permissions when they become 3/3/3. It checks the directory, TMD bytes, metadata and game save before accepting the installation. Existing listings are preserved. Other attribute mismatches still trigger rollback. Diagnostics include expected and observed values in diagnostics_v0403.txt.
