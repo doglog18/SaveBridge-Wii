@@ -1966,10 +1966,9 @@ static vector<string> coverDirectories(){
   device+"/config/images",device+"/config/images/2D",device+"/apps/usbloader_gx/images",
   device+"/apps/usbloader_gx/images/2D",device+"/apps/usbloader_gx/covers"};
 }
-// Cover tiles and list view share the same index into the immutable game
+// Keep the original item ID across pages and views. Artwork is display-only.
 template<class Item,class Id,class Factory>
 static int cardPicker(const string& title,const vector<Item>& games,int& cursor,std::set<Id>* selected,Factory makeCard){
-static int coverGamePicker(const string& title,const vector<NamedGame>& games,int& cursor,std::set<string>* selected=nullptr){
  if(games.empty())return -1;
  sbwgui::CoverFocus focus{std::clamp(cursor,0,int(games.size())-1),-1};
  int loadedPage=-1;
@@ -2022,7 +2021,7 @@ static int coverGamePicker(const string& title,const vector<NamedGame>& games,in
    focus=sbwgui::moveCoverFocus(focus,games.size(),k==LEFT?-1:k==RIGHT?1:0,k==UP?-1:k==DOWN?1:0,multi,picked!=0);
  }
 }
-// vector. Cover file filenames never supply title IDs or restore paths.
+static int coverGamePicker(const string& title,const vector<NamedGame>& games,int& cursor,std::set<string>* selected=nullptr){
  auto dirs=coverDirectories();
  return cardPicker(title,games,cursor,selected,[&](const NamedGame& g){
   auto code=sbwnames::gameCode(g.id);
