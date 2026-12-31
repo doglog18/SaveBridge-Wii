@@ -10,6 +10,10 @@ SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or 
 
 **Moving saves linked to Miis?** Choose **Match backup slots** to preserve backup positions while keeping all local Miis. To repair an earlier merge, choose **Mii Manager → Restore all Miis → select the original backup → Match backup slots**. Review any moves first. A local game may rely on the current slot of a Mii.
 
+![SaveBridge Wii dashboard with SD status, free space and eight menu tiles](docs/screenshots/home.jpg)
+
+*Screenshots show v0.4.4 Beta running in an isolated Dolphin profile. Select any image to enlarge it.*
+
 ## Back up, clone or migrate your Wii saves
 
 Whether you're protecting years of game progress, setting up a second Wii, or replacing an aging console, SaveBridge Wii gives you a single place to manage your saves and Miis.
@@ -69,9 +73,17 @@ The executable should be at `apps/savebridge_wii/boot.dol`. Existing installatio
 6. When satisfied, choose **Restore Miis & Game Saves**, select the source snapshot and Mii mode, review the preflight, and confirm with PLUS (GameCube R). B cancels.
 7. Check the report, games and Miis. Preserve all rollback files.
 
+| Confirm the source backup | Check the results |
+| --- | --- |
+| ![Read-only backup confirmation for saves, Miis and metadata](docs/screenshots/backup.jpg) | ![Two game archives backed up successfully with zero failures](docs/screenshots/results.jpg) |
+
 ### Game names and reports
 
 Choose **Game Save Manager → Back up a game / Restore a game / Browse installed saves** or **Manage Backups → Browse snapshots → Browse game saves** on the dashboard. SaveBridge reads the name field of each existing Wii save's `banner.bin` (including inside old `.sbw` archives), then uses a curated built-in database of common disc games if the banner is missing, generic or unsupported by the Wii console font. Unknown titles remain selectable by their ID. Only the display changes: title IDs, archive names, metadata and the SBW1 format are unchanged. You do not need to re-back up an existing archive.
+
+| Choose one or more games | Work with Miis separately |
+| --- | --- |
+| ![Game Save Manager with Back up selected games highlighted](docs/screenshots/manager.jpg) | ![Mii Manager options for backing up, restoring and viewing Miis](docs/screenshots/miis.jpg) |
 
 An optional offline `savebridge/titles.txt` can extend the title database. Use ASCII lines such as `RMCE01 = Mario Kart Wii` (a four-character ID also works). The first four characters identify the save; the first matching entry wins. Up to 5,000 entries, 4 MiB total, and 80 printable ASCII characters per name are supported. GameTDB-style exports can be used after filtering unsupported characters. The built-in list covers common games, not the full Wii catalog. No network access is needed. Custom games and region variants without a readable banner or matching database row fall back to the original ID.
 
@@ -79,7 +91,7 @@ Browsing is a read-only preview, not CRC validation. Select a backup game to see
 
 Final result cards stay on screen. Use Left/Right to switch outcome groups (games, Miis, ownership and disc listings); A opens the detailed report, D-pad changes its pages, and B returns. The top counts distinguish verified successes (including unchanged identical restores), failed items, known unsupported skips and items not attempted after a stop. Mii database results count the database as one item; individual Mii merge statistics are in the existing plan details. Optional disc-listing and ownership metadata outcomes are separate from the game-save outcome. An unexpected restore failure still stops the batch. A completed scan can contain warnings/skips; completion is not a claim that every item was restored. Complete text reports and named per-item details are saved under `savebridge/reports/` when storage remains writable. The listing-recovery journal's machine-readable records still use the original title IDs.
 
-### Backup manager (v0.4.1)
+### Backup manager
 
 - **Manage Backups → Browse snapshots**: select a backup or import and see game/Mii counts and total top-level file size. Snapshot details show the latest file modification time and number of files. Individual archive details show its name, ID, byte size and modified time. The dates are filesystem timestamps from the original or copied storage, not guaranteed creation times. Old archives require no migration.
 - **Verify Backups**: scan a snapshot independently of destination NAND eligibility. SaveBridge validates each SBW1 archive's complete CRC, structure, safe paths and filename identity, and present ownership/disc sidecars against the matching verified archive. Missing optional metadata is a skip; invalid or orphan sidecars and unfinished .part files fail. For Miis, the main database CRC is checked; the full-file CRC in the original .validation.txt backup report is also checked when present. Without that report, a main-CRC-only warning is shown. CRC is not cryptographic authentication; this scan cannot detect a whole archive that has disappeared from a folder with no manifest. Text reports are written only to SD/USB, never NAND. Use the separate restore preflight before writing.
@@ -88,9 +100,51 @@ Final result cards stay on screen. Use Left/Right to switch outcome groups (game
 - **Manage Backups → Rollback Manager**: browse numbered rollback snapshots, verify them, and explicitly restore one existing initialized game or the full Mii database. This creates another verified rollback backup before replacement. A Mii rollback requires the original full-file CRC report. This is not a full NAND undo, title installer or listing reversal; it does not remove newly created titles or restore missing content. A verified full NAND backup and recovery method are required before confirming. Never use ordinary rollback if a NAND staging/recovery path is active.
 - **Manage Backups → Storage information**: selected storage capacity, free and used space, when the mounted filesystem exposes those values. The dashboard also shows the free-space summary and usage bar.
 
+Open **Manage Backups → Browse snapshots** and choose the numbered backup you want to check. In this example, Backup 0004 contains two games and 40 Miis.
+
+| Browse snapshots | Choose a source |
+| --- | --- |
+| ![Manage Backups menu with rollback and storage options](docs/screenshots/manage.jpg) | ![Backup 0004 listed first, above older backups, imports and rollbacks](docs/screenshots/snapshots.jpg) |
+
+| Run Verify backup | Review each result group |
+| --- | --- |
+| ![Snapshot summary with Verify backup highlighted](docs/screenshots/actions.jpg) | ![Both game archives passed the integrity check](docs/screenshots/verified.jpg) |
+
 ### Local cover artwork
 
-Game backup, restore, browsing, rollback game selection and multi-selection open the graphical **cover grid** by default, with eight games per page (four columns by two rows). The page number and focused game name/ID appear above the grid. Choose **List** to switch to the traditional named list, or choose **Cover grid** there to switch back. Covers are optional display data only. Copy your own PNG covers into `savebridge/covers/` on the selected device (for example `RMCE.png` or `RMCE01.png`). SaveBridge also checks common local `images/`, `images/2D/`, `images/3D/`, `covers/`, `config/images/` and `apps/usbloader_gx/images/` folders on that same partition. It prefers an exact four-character game code (including region), otherwise accepts one unambiguous six-character match in the folder. It cannot infer the two publisher characters from a save title ID. Missing, invalid or ambiguous images use the built-in placeholder. PNG inputs are limited to 2 MiB and 614,400 pixels, with a maximum width/height of 1024; only page-sized thumbnail caches are kept. No covers are included with this program, and nothing is downloaded. Use the Wii Remote pointer or D-pad to move across covers. Up/Down navigate rows; PLUS/MINUS or Prev/Next change pages. Press A to select or toggle. Move Down from the last row and Left/Right across the footer to reach List and Continue without pointing. Use List for Select all/Clear all. Multi-select choices and the focused game are preserved when switching views. B returns/cancels; HOME exits. A game selection never replaces the separate restore confirmation. The text-only interface still uses lists.
+SaveBridge can reuse PNG covers you already have for **USB Loader GX**. It matches local files to saves by game code. USB Loader GX does not need to be installed or running. SaveBridge does not read its settings, scan its game library, launch games or download artwork. Covers are optional and supplied by you.
+
+#### Using USB Loader GX covers
+
+1. Check the device shown at the top of the SaveBridge dashboard. SaveBridge looks for covers on that partition only.
+2. If your covers are already in a folder listed below, leave them there. For example, `sd:/apps/usbloader_gx/images/2D/RSPE01.png` matches the **Wii Sports** save labeled `RSPE` when SD is selected.
+3. If GX uses a custom path or another drive, copy the PNGs into `savebridge/covers/` on the selected device. To override just one cover, use the four-character code shown in SaveBridge, such as `usb:/savebridge/covers/RSPE.png` when using USB.
+4. Open **Game Save Manager → Back up selected games**. Highlight a game to see its name and code above the grid. Press **A** to check it, then choose **List** to see the same selection by name.
+
+| Cover grid with sample artwork | The same selection in List |
+| --- | --- |
+| ![Super Mario Galaxy checked and Wii Sports highlighted using sample PNGs from the GX 2D folder](docs/screenshots/covers.jpg) | ![Super Mario Galaxy remains checked and Wii Sports keeps focus](docs/screenshots/list.jpg) |
+
+The green check marks a selected save. The blue outline shows where the next button press will act. **Continue (1)** means one save is selected. You can press **B** to cancel. Restores still require separate confirmation.
+
+#### Where SaveBridge looks
+
+The first usable match wins. SaveBridge checks these folders in order from the root of the selected partition, without searching subfolders beyond those listed.
+
+| Order | Folders, from left to right |
+| --- | --- |
+| 1 | `savebridge/covers/` |
+| 2–5 | `images/`, `images/2D/`, `images/3D/`, `covers/` |
+| 6–7 | `config/images/`, `config/images/2D/` |
+| 8–10 | `apps/usbloader_gx/images/`, `apps/usbloader_gx/images/2D/`, `apps/usbloader_gx/covers/` |
+
+**Seeing a placeholder?** Check the region letter and filename first. Within each folder, SaveBridge prefers an exact four-character name like `RSPE.png`. It also accepts a single six-character match like `RSPE01.png`. The save ID lacks the two publisher characters, so if several files start with `RSPE`, put your preferred image in `savebridge/covers/RSPE.png`. Filename matching ignores case.
+
+Use a valid PNG up to 2 MiB, with neither dimension above 1,024 pixels and at most 614,400 pixels total. SaveBridge skips folders with more than 20,000 entries and caches thumbnails for one page at a time. If no usable image is found, the placeholder has no effect on backup or restore.
+
+#### Navigating the grid
+
+Game backup, restore, browsing and rollback selection open a four-column, two-row grid. Use the pointer or D-pad to move, **A** to select or toggle, and **+ / −** or **Prev / Next** to change pages. Press **Down** from the last row, then **Left / Right** to reach **List** or **Continue**. Use **List** for **Select all** or **Clear all**, then **Cover grid** to return. **HOME** exits. The text-only interface uses lists.
 
 ### Mii restore modes
 
@@ -105,6 +159,12 @@ Game backup, restore, browsing, rollback game selection and multi-selection open
 
 Match backup slots is the initial choice for combined restores. It reserves all source positions first, keeps other local records in place where possible, and moves displaced local records into free slots. A different raw ID with conflicting flags stops the operation. Review the relocation count before confirming. A game may depend on both the identity and slot of a player. Restoring a backup position can affect other games on the destination. Preserve a separate backup of both databases and game saves.
 
+Before confirming, check the snapshot path, how many local Miis will move and how many saves will change. Read every page. Press **B** to cancel if the counts are unexpected.
+
+| Choose a Mii restore mode | Review the proposed changes |
+| --- | --- |
+| ![Match backup slots selected for a combined restore](docs/screenshots/modes.jpg) | ![Restore preview showing 40 Miis retained and two existing saves](docs/screenshots/preview.jpg) |
+
 Merge never deliberately changes an occupied destination slot or rewrites a Mii ID. It blocks ambiguous/invalid databases or insufficient space rather than partially importing. The normal database has up to 100 local Mii slots. A differing record with a matching or potentially conflicting CreateID keeps the destination version. Miis with the same name but different identities can coexist. All three modes require compatible, valid initialized source and destination databases. Game-specific associations are not guaranteed.
 
 ### Save creation and disc listings
@@ -114,6 +174,10 @@ Creation requires a registered destination title UID and validated source owners
 Original disc TMD metadata can be captured on the source Wii with **Tools & Diagnostics → Capture source metadata** when live saves match the source archives. A validated, exact original TMD may be copied to an absent TMD-only content directory. Existing content is preserved. No signatures are forged, no TMDs are downloaded, and checksums and structural validation are **not** cryptographic signature verification. An original TMD may have an empty signature field.
 
 A missing or unsupported listing may still require the game's first launch. On one real Wii, a bulk restore led to a Data Management freeze; corrected original listing metadata and relaunching affected games restored functionality. This beta must not be treated as universally safe. Do not run recovery tools or repeat a failed restore without reviewing the journal and preserving rollback copies.
+
+Open **Tools & Diagnostics** for the read-only preflight. **Repair a game listing** is a separate operation.
+
+![Tools menu with Check backup, Capture source metadata, Repair a game listing and Diagnostics](docs/screenshots/tools.jpg)
 
 ### Storage and controls
 
