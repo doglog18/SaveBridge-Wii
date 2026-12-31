@@ -130,9 +130,9 @@ SaveBridge can reuse PNG covers you already have for **USB Loader GX**. It match
 3. If GX uses a custom path or another drive, copy the PNGs into `savebridge/covers/` on the selected device. To override just one cover, use the four-character code shown in SaveBridge, such as `usb:/savebridge/covers/RSPE.png` when using USB.
 4. Open **Game Save Manager → Back up selected games**. Highlight a game to see its name and code above the grid. Press **A** to check it, then choose **List** to see the same selection by name.
 
-| Cover grid with sample artwork | The same selection in List |
+| Cover grid with USB Loader GX artwork | The same selection in List |
 | --- | --- |
-| ![Super Mario Galaxy checked and Wii Sports highlighted using sample PNGs from the GX 2D folder](docs/screenshots/covers.jpg) | ![Super Mario Galaxy remains checked and Wii Sports keeps focus](docs/screenshots/list.jpg) |
+| ![Super Mario Galaxy checked and Wii Sports highlighted with covers loaded from the USB Loader GX 2D folder](docs/screenshots/covers.jpg) | ![Super Mario Galaxy remains checked and Wii Sports keeps focus](docs/screenshots/list.jpg) |
 
 The green check marks a selected save. The blue outline shows where the next button press will act. **Continue (1)** means one save is selected. You can press **B** to cancel. Restores still require separate confirmation.
 
