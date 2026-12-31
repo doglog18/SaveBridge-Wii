@@ -1,84 +1,214 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
-#include <algorithm>
 
 namespace sbwpreview {
 using Color=uint32_t;
 constexpr int side=88;
+inline bool female(const unsigned char* record){return (record[0]&0x40)!=0;}
 
-// Read the Wii's big-endian appearance fields directly, independent of host
-// bitfield layout (https://wiibrew.org/wiki/Mii_data). These small, original
-// silhouettes group related features into approximate styles.
+// Two samples per axis, only while constructing a thumbnail. The page cache
+// holds the same 88x88 RGB arrays as the game grid.
+struct Canvas {
+ static constexpr int n=2*side;
+ std::vector<Color> p=std::vector<Color>(n*n,0x25384f);
+ static Color mix(Color a,Color b,int t){
+  int u=256-t;
+  return ((((a&0xff00ff)*u+(b&0xff00ff)*t)>>8)&0xff00ff)
+       | ((((a&0x00ff00)*u+(b&0x00ff00)*t)>>8)&0x00ff00);
+ }
+ static Color lit(Color c,int amount){
+  return mix(c,amount<0?0:0xffffff,std::min(180,std::abs(amount)));
+ }
+ void dot(int x,int y,Color c){if(unsigned(x)<n&&unsigned(y)<n)p[y*n+x]=c;}
+ void oval(int x,int y,int w,int h,Color c,int rim=0,bool light=false){
+  if(w<1||h<1)return;
+  for(int j=-h;j<=h;j++){
+   int r=int(w*std::sqrt(1.f-float(j*j)/(h*h)));
+   int inner=0;
+   if(rim&&h>rim&&std::abs(j)<h-rim)
+    inner=int((w-rim)*std::sqrt(1.f-float(j*j)/((h-rim)*(h-rim))));
+   for(int i=-r;i<=r;i++)if(std::abs(i)>=inner)
+    dot(x+i,y+j,light?lit(c,17-23*j/h-36*i*i/(w*w)-24*j*j/(h*h)):c);
+  }
+ }
+ void arc(int x,int y,int w,int rise,int slope,int thickness,Color c){
+  for(int i=-w;i<=w;i++)oval(x+i,y+rise*i*i/(w*w)+slope*i/w,thickness,thickness,c);
+ }
+ std::vector<Color> finish() const {
+  std::vector<Color> out(side*side);
+  for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+   const auto* q=&p[2*y*n+2*x];
+   out[y*side+x]=mix(mix(q[0],q[1],128),mix(q[n],q[n+1],128),128);
+  }
+  return out;
+ }
+};
+
+// Wii record layout https://wiibrew.org/wiki/Mii_data
+// Style numbers are non-sequential. These are original approximate silhouettes.
+enum Cut { Crop,Part,Bob,Long,Fringe,Spikes,Curls,Buzz,Bald,Tails,Bun,Receding };
+inline Cut haircut(int id){
+ constexpr Cut styles[]={
+  Bob,Part,Crop,Part,Fringe,Bob,Part,Bun, Crop,Part,Bob,Part,Long,Crop,Long,Long,
+  Part,Long,Fringe,Bob,Bun,Long,Tails,Crop, Long,Part,Long,Long,Fringe,Bob,Bald,Spikes,
+  Long,Part,Long,Curls,Bun,Part,Bob,Receding, Fringe,Part,Buzz,Part,Fringe,Buzz,Long,Curls,
+  Crop,Spikes,Part,Long,Fringe,Crop,Curls,Receding, Part,Crop,Long,Tails,Part,Fringe,Part,Bun,
+  Bob,Curls,Crop,Part,Buzz,Tails,Curls,Long
+ };
+ static_assert(sizeof(styles)/sizeof(*styles)==72);
+ return unsigned(id)<72?styles[id]:Crop;
+}
+
 [[gnu::noinline]] inline std::vector<Color> portrait(const unsigned char* r,size_t len){
  if(!r||len<74)return {};
  auto word=[&](int i){return int(r[i])*256+r[i+1];};
  const int face=word(32),hair=word(34),brow=word(38),eyes=word(42),
            nose=word(44),mouth=word(46),spec=word(48),beard=word(50),mole=word(52);
- constexpr Color shirts[]={0xec5056,0xff852e,0xffcf39,0x93cf42,0x10a559,0x2465d7,
-  0x4dc4ed,0xf583b1,0x994ccc,0x885230,0xf8fafc,0x30343d};
- constexpr Color skin[]={0xffdbb3,0xfac398,0xf2ac79,0xd68a54,0xa9613e,0x73442f};
- constexpr Color hairColors[]={0x221e21,0x442c23,0x75432b,0xa25430,0x838084,0x916337,0xc68e49,0xf2cf75};
- constexpr Color iris[]={0x252333,0x647382,0x76452e,0x356b92,0x426bac,0x398260};
- constexpr Color frames[]={0x282732,0x815039,0xb33239,0x4058a0,0xb2832f,0x73787e};
+ constexpr Color shirts[]={0xe62824,0xff821a,0xffd527,0x89cb22,0x00a04c,0x165ad4,
+  0x28b6ee,0xff79ac,0x903dbe,0x844321,0xf8fafc,0x303237};
+ constexpr Color skin[]={0xffdbb4,0xffc38b,0xe9a471,0xc78252,0x975335,0x663923};
+ constexpr Color hairColors[]={0x211d1b,0x392119,0x63361e,0x872e19,0x878381,0x88512c,0xbd7836,0xf3c65e};
+ constexpr Color iris[]={0x18191a,0x6a7379,0x74402c,0x466c8c,0x305cb1,0x238257};
+ constexpr Color frames[]={0x1b191a,0x783f22,0xba2029,0x354ba0,0xb6872c,0x858585};
  const int fav=(r[1]>>1)&15,style=hair>>9,shape=face>>13;
  Color shirt=fav<12?shirts[fav]:0x8392a2,base=skin[std::min(5,(face>>10)&7)],
-       locks=hairColors[(hair>>6)&7],stubble=hairColors[(beard>>9)&7],ink=0x33242a;
- auto shade=[](Color c){return c-((c&0xfcfcfc)>>2);};
- std::vector<Color> pixels(side*side,0x20374e);
- auto oval=[&](int x,int y,int w,int h,Color c,int rim=0) __attribute__((noinline)) {
-  for(int j=std::max(0,y-h);j<=std::min(side-1,y+h);j++)
-   for(int i=std::max(0,x-w);i<=std::min(side-1,x+w);i++){
-    int dx=i-x,dy=j-y;
-    if(dx*dx*h*h+dy*dy*w*w>w*w*h*h)continue;
-    int a=w-rim,b=h-rim;
-    if(rim&&dx*dx*b*b+dy*dy*a*a<a*a*b*b)continue;
-    pixels[j*side+i]=c;
-   }
- };
- oval(44,46,42,42,0x335574);
- oval(44,50,39,39,0x416784);
- int w=23+shape%4,h=29-shape/4*2,part=(hair&32)?-1:1;
- bool longHair=style==12||style==14||style==15||style==17||style==21||style==24||style==32||style==34||style==40||style==51;
- if(longHair)for(int d:{-1,1})oval(44+d*21,45,11,30,locks);
- oval(44,91,25,20,shade(shirt));oval(44,92,22,20,shirt);
- oval(44,71,9,7,shade(base));
- for(int d:{-1,1})oval(44+d*w,45,5,7,base);
- oval(44,42,w+1,h+1,shade(base));oval(44,41,w,h,base);
- if((beard>>12)&3){
-  oval(44,51,w-3,20,stubble);oval(44,45,w-3,19,base);
+       locks=hairColors[(hair>>6)&7],stubble=hairColors[(beard>>9)&7],ink=0x241916;
+ Canvas a;
+ constexpr int widths[]={47,48,54,46,53,50,49,49},heights[]={62,60,57,64,58,60,62,63};
+ int w=widths[shape],h=heights[shape],part=(hair&32)?-1:1;
+ const Cut cut=haircut(style);
+ a.oval(88,88,87,87,0x9ebacb);
+ a.oval(88,88,84,84,0xe1f2fa,0,true);
+ if(cut==Long||cut==Bob||cut==Tails){
+  for(int d:{-1,1})a.oval(88+d*(cut==Tails?56:31),cut==Long?94:78,
+    cut==Tails?18:31,cut==Long?68:51,locks,0,true);
  }
- if(style!=30){
-  oval(44,26,w+3,19,locks);
-  oval(44,42,w-2,19,base);
-  int cut=style%6;
-  if(cut==0||cut==3)oval(44+part*9,20,17,10,locks);
-  if(cut==1||cut==4)for(int i=-2;i<=2;i++)oval(44+9*i,20,8,10+(i&1)*3,locks);
-  if(cut==2)oval(44,22,23,8,locks);
-  if(cut>=3)for(int d:{-1,1})oval(44+d*(w-2),32,4,10,locks);
- }
- int eyeY=31+(r[41]&31),gap=8+((eyes>>5)&15),size=2+((eyes>>9)&7)/2;
+ if(cut==Bun)a.oval(88,20,23,20,locks,0,true);
+ a.oval(88,189,43+r[23]/12,49,shirt,0,true);
+ a.oval(88,141,15,12,Canvas::lit(base,-52));
  for(int d:{-1,1}){
-  int x=44+d*gap,by=25+((brow>>4)&31),bx=44+d*(8+(brow&15));
-  int slope=((word(36)>>6)&15)-6;
-  if((r[36]>>3)!=6)for(int i=-5;i<=5;i++)
-   oval(bx+d*i,by+i*slope/8,1+((brow>>9)&15)/4,1,hairColors[brow>>13]);
-  int tall=size+1-(r[40]>>2)%3;
-  oval(x,eyeY,size+1,tall+1,0xfffdf7);
-  oval(x,eyeY,size-1,tall,iris[std::min(5,eyes>>13)]);
-  oval(x,eyeY,1,std::max(1,tall-1),ink);oval(x-1,eyeY-1,1,1,0xffffff);
-  if(spec>>12){
-   Color frame=frames[std::min(5,(spec>>9)&7)];
-   int y=33+(spec&31),rad=7+((spec>>5)&7)/2;
-   oval(44,y,3,1,frame);oval(44+d*(rad+1),y,rad,rad-2,frame,2);
+  a.oval(88+d*w,87,11,15,base,0,true);
+  a.oval(88+d*(w+3),88,4,7,Canvas::lit(base,-48));
+ }
+ // A rounded jaw for the broader face types, tapered cheeks for the rest.
+ for(int j=-h;j<=h;j++){
+  float t=float(j)/h;
+  int span=int(w*std::sqrt(std::max(0.f,1.f-t*t)));
+  if(j>0){
+   if(shape==2||shape==4||shape==7)span=int(span*(1.f+.22f*t*t));
+   if(shape==1||shape==3||shape==6)span-=j/9;
+  }
+  for(int i=-span;i<=span;i++){
+   int light=18-45*i*i/(w*w)-30*j*j/(h*h)-j/4-i/5;
+   bool jaw=(beard&0x3000)&&j>25&&j>h-13-i*i/82;
+   a.dot(88+i,80+j,Canvas::lit(jaw?stubble:base,light));
   }
  }
- oval(44,42+((nose>>3)&31),1+((nose>>8)&15)/3,2,shade(base));
- int lip=5+((mouth>>5)&15)/2,curve=(mouth>>11)%3;
- for(int i=-lip;i<=lip;i++)
-  oval(44+i,46+(mouth&31)+(curve-1)*i*i*3/(lip*lip),1,1,((mouth>>9)&3)?0xa33e41:ink);
- if(beard>>14)for(int d:{-1,1})oval(44+d*5,45+(beard&31),4+((beard>>5)&15)/2,beard>>14,stubble);
- if(mole>>15)oval(28+2*((mole>>1)&31),31+((mole>>6)&31),1+((mole>>11)&15)/5,2,ink);
- return pixels;
+ if(cut!=Bald){
+  int hw=w+(cut==Buzz?2:9);
+  for(int i=-hw;i<=hw;i++){
+   int x=part*i,edge=std::abs(i),top=68-int((cut==Buzz?51:62)*std::sqrt(1.f-float(i*i)/(hw*hw)));
+   int bottom=42+edge*edge/160;
+   switch(cut){
+    case Part:case Long:case Bob:
+     bottom=31+std::abs(x+18)/2+edge*edge/260;
+     if(style==14||style==71||style==19)bottom=49+edge*edge/250-(x+80)%19/3;
+     break;
+    case Fringe:bottom=52+(x+80)%20/3;break;
+    case Spikes:top=std::max(1,top+5-std::abs((x+90)%21-10));bottom+=((x+90)%16)/2;break;
+    case Buzz:bottom=35+edge*edge/120;break;
+    case Receding:bottom=15+edge*edge/50;break;
+    default:break;
+   }
+   if(edge>w-9)bottom+=std::min(29,(edge-w+9)*3);
+   bottom=std::min(84,bottom);
+   for(int y=top;y<=bottom;y++){
+    int sheen=std::max(0,26-2*std::abs(y-top-12));
+    a.dot(88+i,y,Canvas::lit(locks,sheen-35*i*i/(hw*hw)-i/5-(y>bottom-5?24:0)));
+   }
+  }
+  if(cut==Curls)for(int i=-3;i<=3;i++)a.oval(88+i*15,22+3*i*i,16,18,locks,0,true);
+ }
+ const int eye=r[40]>>2,eyeY=62+2*(r[41]&31),gap=17+2*((eyes>>5)&15),size=(eyes>>9)&7;
+ int browType=r[36]>>3;
+ for(int d:{-1,1}){
+  int x=88+d*gap,by=47+2*((brow>>4)&31),bx=88+d*(17+2*(brow&15));
+  int tilt=((word(36)>>6)&15)-6;
+  if(browType!=6){
+   int thick=(browType==0||browType==19)?2:3;
+   a.arc(bx,by,8+((brow>>9)&15),browType==19?5:browType==1?0:3,d*tilt,thick,hairColors[brow>>13]);
+  }
+  int tiltEye=d*((r[41]>>5)-4);
+  Color pupil=iris[std::min(5,eyes>>13)];
+  int radius=3+size;
+  bool lashes=eye==20||eye==30||eye==35||eye==37||eye==38||eye==40;
+  if(eye==43||eye==44||eye==2||eye==20||eye==4){
+   a.oval(x,eyeY,radius-1,radius+1,pupil);
+  }else if(eye==11||eye==12||eye==36){
+   a.arc(x,eyeY,5+size,eye==11?4:-3,tiltEye,2,ink);
+  }else{
+   int tall=(eye==17||eye==18||eye==32)?radius-2:radius+2;
+   a.oval(x,eyeY,radius+5,tall+1,0xfffdfa);
+   a.oval(x,eyeY,radius,tall,pupil);
+   a.oval(x,eyeY,std::max(2,radius-3),std::max(2,tall-2),0x181414);
+   a.arc(x,eyeY-tall,4+size,3,tiltEye,2,ink);
+  }
+  if(lashes){
+   a.arc(x,eyeY-radius,radius+1,3,tiltEye,2,ink);
+   for(int k=0;k<6;k++)a.oval(x+d*(radius+k),eyeY-radius+2-k,2,1,ink);
+  }
+  if(eye!=11&&eye!=12&&eye!=36&&eye!=2)a.oval(x-2,eyeY-2,2,2,0xffffff);
+  int feature=(face>>6)&15;
+  if(feature==5||feature==6)for(int k=0;k<3;k++)
+   a.oval(x+d*(4+k*4),eyeY+13+(k==1?3:0),1,2,Canvas::lit(base,-97));
+  if(feature==9)a.oval(x+d*6,eyeY+15,9,4,Canvas::mix(base,0xe96953,105));
+ }
+ int ny=83+2*((nose>>3)&31),ns=3+((nose>>8)&15),nt=nose>>12;
+ if(nt==1||nt==10){
+  for(int k=0;k<=ns;k++)a.oval(88-k/2,ny-ns+k,1,2,ink);
+  a.arc(88,ny+1,ns/2,0,1,1,ink);
+ }else if(nt==2||nt==5||nt==7){
+  a.oval(88,ny,ns+2,ns,Canvas::lit(base,-42),0,true);
+  for(int d:{-1,1})a.oval(88+d*ns/2,ny+2,2,2,ink);
+ }else a.arc(88,ny,ns,-3,0,2,Canvas::lit(base,-140));
+ int lip=7+((mouth>>5)&15),type=mouth>>11,my=91+2*(mouth&31);
+ Color lipInk=(mouth&0x600)?0xaa3336:ink;
+ if(type==6||type==12||type==13||type==15||type==20){
+  a.oval(88,my,lip+2,7,lipInk);a.oval(88,my-1,lip,4,0xfffdf8);
+ }else if(type==8||type==14||type==23){
+  a.oval(88,my,lip/2+1,6,lipInk);a.oval(88,my,lip/2-1,3,0x602623);
+ }else{
+  int curve=(type==1||type==19||type==22)?-4:(type==17||type==3)?4:0;
+  if(type==21||type==22)a.oval(88,my,lip,4,(mouth&0x600)?0xdd6564:0xb56b52);
+  a.arc(88,my+1,lip,curve,0,2,lipInk);
+ }
+ if(beard>>14)for(int d:{-1,1}){
+  int extent=6+((beard>>5)&15);
+  a.arc(88+d*extent,90+2*(beard&31),extent,2,d*3,2+(beard>>14),stubble);
+ }
+ if(mole>>15)a.oval(56+4*((mole>>1)&31),62+2*((mole>>6)&31),2+((mole>>11)&15)/3,3,ink);
+ int glasses=spec>>12;
+ if(glasses){
+  int y=66+2*(spec&31),rad=14+((spec>>5)&7);
+  Color color=frames[std::min(5,(spec>>9)&7)];
+  a.arc(88,y-2,5,1,0,2,color);
+  for(int d:{-1,1}){
+   int x=88+d*(rad+3);
+   bool square=glasses==1||glasses==3||glasses==5||glasses==7;
+   int height=square?rad-6:rad-2;
+   for(int j=-height;j<=height;j++){
+    int half=square?rad-std::max(0,std::abs(j)-height+4):int(rad*std::sqrt(1.f-float(j*j)/(height*height)));
+    for(int i=-half;i<=half;i++){
+     if(std::abs(i)>half-3||std::abs(j)>height-3)a.dot(x+i,y+j,color);
+     else if(glasses>=7)a.dot(x+i,y+j,Canvas::lit(color,-j*3));
+    }
+   }
+   a.arc(x+d*(rad+3),y-4,4,0,-d,2,color);
+  }
+ }
+ return a.finish();
 }
 }

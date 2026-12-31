@@ -2205,7 +2205,8 @@ static std::set<unsigned> miiPicker(const vector<unsigned char>& b,const string&
    int k=cardPicker(title,items,cursor,multi?&chosen:nullptr,[&](const MiiItem& item){
     constexpr int size=sbwpreview::side;
     return sbwgui::CoverCard{item.name,"Slot "+std::to_string(item.id+1),false,size,size,
-     sbwpreview::portrait(miiRecord(b,item.id),MII_BYTES)};
+     sbwpreview::portrait(miiRecord(b,item.id),MII_BYTES),
+     sbwpreview::female(miiRecord(b,item.id))?sbwgui::Badge::Female:sbwgui::Badge::Male};
    });
    if(k==-3&&multi)return chosen;
    if(k==-2){grid=false;last=cursor+(multi?3:1);continue;}

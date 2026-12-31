@@ -13,9 +13,15 @@ int main(){
  assert(image.size()==side*side&&render()==image&&data==original);
  for(int field:{1,32,34,41,48,50,52}){
   data=original;
-  data[field]^=field==1?2:field==41?4:128;
+  data[field]^=field==1?2:field==41?4:field==34?60:128;
   assert(render()!=image);
  }
+ for(int i=0;i<256;i++){
+  data=original;
+  data[0]=i;
+  assert(female(data.data())==bool(i&64));
+ }
+ assert(render()==image);
  data=original;
  data[2]=data[24]=data[54]=255;
  assert(render()==image);

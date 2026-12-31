@@ -212,7 +212,23 @@ inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi
  }
  return f;
 }
-struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;};
+enum class Badge { None, Male, Female };
+struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;};
+inline void genderIcon(Surface& s,int x,int y,Badge badge){
+ bool female=badge==Badge::Female;
+ Color c=female?0xff9fcd:0x70d5ff;
+ int cx=x+(female?10:7),cy=y+(female?6:13);
+ for(int j=-6;j<=6;j++)for(int i=-6;i<=6;i++){
+  int d=i*i+j*j;
+  if(d>=13&&d<=40)s.rect({cx+i,cy+j,1,1},c);
+ }
+ if(female){
+  s.rect({x+9,y+11,3,10},c);s.rect({x+5,y+15,11,3},c);
+ }else{
+  for(int i=0;i<9;i++)s.rect({x+10+i,y+8-i,3,3},c);
+  s.rect({x+11,y,10,3},c);s.rect({x+18,y,3,10},c);
+ }
+}
 inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>& cards,int first,int total,int selected,bool multi,unsigned numSelected,int px=-1,int py=-1,int control=-1){
  int page=first/COVER_PER_PAGE,n=pages(total,COVER_PER_PAGE),focused=selected-first;
  string sub="Page "+std::to_string(page+1)+"/"+std::to_string(n)+" | ";
@@ -237,7 +253,9 @@ inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>
    string label=lines[j];if(j==1&&lines.size()>2)label+="...";
    text(s,r.x+8,r.y+96+j*17,label,fg,2,r.w-16);
   }
-  text(s,r.x+8,r.y+130,c.id,muted,2,r.w-16);
+  bool mii=c.badge!=Badge::None;
+  text(s,r.x+8,r.y+130,c.id,muted,2,r.w-(mii?40:16));
+  if(mii)genderIcon(s,r.x+r.w-29,r.y+125,c.badge);
   if(multi){
    Rect check{r.x+7,r.y+7,17,17};s.rect(check,c.checked?green:panel2);s.frame(check,c.checked?green:muted,2);
    if(c.checked){s.rect({check.x+4,check.y+8,3,5},bg);s.rect({check.x+7,check.y+11,4,3},bg);s.rect({check.x+10,check.y+5,3,8},bg);}

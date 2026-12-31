@@ -2,6 +2,8 @@
 
 ## v0.4.5 Beta — Offline Mii portraits
 
+- Portraits use shaded faces, smoother edges and distinct styles for hair, expressions and glasses. The symbol beside each slot shows the gender saved in the Mii record (♂ or ♀).
+
 - Browse installed and backed-up Miis eight at a time. The grid draws approximate portraits locally from stored appearance fields, without artwork files or network access.
 - Use +/- to page, A for slot details, or List for names and IDs. In selected merge, A toggles a physical slot. Selections follow you between pages and views. B cancels before review.
 
