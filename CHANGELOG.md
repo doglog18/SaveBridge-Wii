@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.5 Beta — Offline Mii portraits
+
+- Browse installed and backed-up Miis eight at a time. The grid draws approximate portraits locally from stored appearance fields, without artwork files or network access.
+- Use +/- to page, A for slot details, or List for names and IDs. In selected merge, A toggles a physical slot. Selections follow you between pages and views. B cancels before review.
+
 ## v0.4.4 Beta — Mii slot preservation
 
 - Added **Match backup slots** for combined restores and repairs of prior merges. The app retains local Miis and previews how many will move.

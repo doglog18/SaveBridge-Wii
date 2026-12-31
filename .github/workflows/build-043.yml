@@ -1,7 +1,7 @@
-name: Wii 0.4.4 beta build
+name: Wii 0.4.5 beta build
 on:
   push:
-    branches: [fix/mii-slots-044-beta]
+    branches: [feature/mii-previews-045-beta]
 permissions:
   contents: read
 jobs:
@@ -15,10 +15,9 @@ jobs:
       - run: make -j2 && sha256sum apps/savebridge_wii/boot.dol
       - uses: actions/upload-artifact@v4
         with:
-          name: SaveBridge-Wii-v0.4.4-beta
+          name: SaveBridge-Wii-v0.4.5-beta
           path: |
             apps/savebridge_wii/
             LICENSE*
             *.md
           if-no-files-found: error
-

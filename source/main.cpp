@@ -267,7 +267,7 @@ static void storageProbe(const string& device){
  string p=join(root,"storage_test.txt");
  // Never overwrite an existing test, so every run proves a new write.
  for(unsigned i=1;exists(p);i++){if(i>9999)die("Too many storage test files");p=join(root,"storage_test_"+std::to_string(i)+".txt");}
- string msg="SaveBridge Wii v0.4.4 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
+ string msg="SaveBridge Wii v0.4.5 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
  progress("TEST 2/5: open "+p+" for creation");
  {FatFile f(p,"wb");progress("TEST 3/5: write test bytes");f.write(msg.data(),msg.size());progress("TEST 3/5: close/flush test file");f.close();}
  progress("TEST 4/5: reopen and verify bytes");
@@ -334,6 +334,7 @@ static string nameOf(const unsigned char* r){string s;for(int j=2;j<22;j+=2){uns
 static vector<unsigned char> loadNandDB(){NFile f(DB,ISFS_OPEN_READ);u32 size=f.size();if(size>4*1024*1024)die("Unexpected installed Mii database length");vector<unsigned char> b(size);for(size_t off=0;off<b.size();){u32 n=std::min<size_t>(CHUNK,b.size()-off);f.read(io,n);memcpy(b.data()+off,io,n);off+=n;}return b;}
 static int countMiis(const vector<unsigned char>& b){int n=0;for(int i=0;i<100;i++)if(!nameOf(&b[4+i*74]).empty())n++;return n;}
 #include "mii_merge.h"
+#include "mii_preview.h"
 static MiiRestorePlan previewMii(const string& p,MiiMode mode){auto src=loadDB(p),live=loadNandDB();return makeMiiPlan(src,live,mode);}
 static void verifyNandDB(const string& p,const vector<unsigned char>& b){
  NFile a(p,ISFS_OPEN_READ);if(a.size()!=b.size())die("NAND Mii database size mismatch");for(size_t off=0;off<b.size();){u32 n=std::min<size_t>(CHUNK,b.size()-off);a.read(io,n);if(memcmp(io,b.data()+off,n))die("Mii readback mismatch");off+=n;}
@@ -1463,7 +1464,7 @@ static void header(const string& s){clear();guiTitle=s;guiNotes.clear();gui.begi
 #elif defined(LISTING_RECOVERY_APP)
  printf(" SaveBridge Listing Test 0.3.1  |  %s\n",s.c_str());
 #else
- printf(" SaveBridge Wii 0.4.4  |  %s\n",s.c_str());
+ printf(" SaveBridge Wii 0.4.5  |  %s\n",s.c_str());
 #endif
  printf(" --------------------------------------------------------\n\n");}
 static void waitReturn(){
@@ -1653,7 +1654,7 @@ static void waitNeutral(){
  draw(false);waitNeutral();if(quit)return false;
  for(;;){draw(true);auto k=key(true);if(k==PLUS&&page==pages-1)return true;if(k==B)return false;if(k==HOME){quit=true;return false;}if(k==LEFT||k==UP)page=std::max(0,page-1);if(k==RIGHT||k==DOWN)page=std::min(pages-1,page+1);}
 }
-static void inspectMiis(const vector<unsigned char>& b){logLine(dbReport(b));auto issue=dbProblem(b);if(!issue.empty()){header("Mii diagnostics");printf("%s\nRaw backup recommended; restore blocked.\n",dbReport(b).c_str());waitReturn();return;}vector<string> a;for(int i=0;i<100;i++){auto r=&b[4+i*74];auto n=nameOf(r);if(n.empty())continue;char id[22];snprintf(id,sizeof id,"%02x%02x%02x%02x/%02x%02x%02x%02x",r[24],r[25],r[26],r[27],r[28],r[29],r[30],r[31]);a.push_back(std::to_string(i+1)+". "+n+"   "+id);}if(a.empty())a.push_back("(empty database)");menu("Mii slots - physical order",a,"Main database CRC valid; A/B to leave.");}
+
 static string chooseSource(const string& only=""){
  vector<string> paths,labels;
  for(string group:{"backups","import","rollback"}){
@@ -1929,7 +1930,7 @@ static void prepareOutput(const string& device){
  if(device.rfind("usb",0)==0)usbWritesAllowed=true;
  for(auto& folder:vector<string>{root,join(root,"import"),join(root,"backups"),join(root,"rollback")})mk(folder);
  logPath=join(root,"diagnostics_v0404.txt");
- logLine("---- SaveBridge 0.4.4 session ----");logLine(detectionLog);
+ logLine("---- SaveBridge 0.4.5 session ----");logLine(detectionLog);
  logLine("Mounted device "+device+"; root "+root+"; IOS "+std::to_string(IOS_GetVersion())+"; NAND access "+(canRestore?"enabled":"not enabled"));
  if(externalIoFault)die("Storage initialization failed");
  outputReady=true;
@@ -1966,12 +1967,13 @@ static vector<string> coverDirectories(){
   device+"/apps/usbloader_gx/images/2D",device+"/apps/usbloader_gx/covers"};
 }
 // Cover tiles and list view share the same index into the immutable game
-// vector. Cover file filenames never supply title IDs or restore paths.
+template<class Item,class Id,class Factory>
+static int cardPicker(const string& title,const vector<Item>& games,int& cursor,std::set<Id>* selected,Factory makeCard){
 static int coverGamePicker(const string& title,const vector<NamedGame>& games,int& cursor,std::set<string>* selected=nullptr){
  if(games.empty())return -1;
  sbwgui::CoverFocus focus{std::clamp(cursor,0,int(games.size())-1),-1};
  int loadedPage=-1;
- auto dirs=coverDirectories();vector<sbwgui::CoverCard> cards;gui.useButtons();
+ vector<sbwgui::CoverCard> cards;gui.useButtons();
  bool multi=selected!=nullptr;
  for(;;){
   cursor=focus.selected;
@@ -1979,11 +1981,8 @@ static int coverGamePicker(const string& title,const vector<NamedGame>& games,in
   if(page!=loadedPage){
    cards.clear();
    for(int i=first;i<std::min<int>(games.size(),first+sbwgui::COVER_PER_PAGE);i++){
-    const auto& g=games[i];auto code=sbwnames::gameCode(g.id);
-    sbwart::Cover art;
     if(quit||externalIoFault)break;
-    if(g.id.substr(0,8)=="00010000")art=sbwart::load(dirs,code);
-    cards.push_back({g.name,code.empty()||g.id.substr(0,8)!="00010000"?g.id:code,false,art.w,art.h,std::move(art.rgb)});
+    cards.push_back(makeCard(games[i]));
    }
    loadedPage=page;
   }
@@ -2022,6 +2021,15 @@ static int coverGamePicker(const string& title,const vector<NamedGame>& games,in
   if(k==LEFT||k==RIGHT||k==UP||k==DOWN)
    focus=sbwgui::moveCoverFocus(focus,games.size(),k==LEFT?-1:k==RIGHT?1:0,k==UP?-1:k==DOWN?1:0,multi,picked!=0);
  }
+}
+// vector. Cover file filenames never supply title IDs or restore paths.
+ auto dirs=coverDirectories();
+ return cardPicker(title,games,cursor,selected,[&](const NamedGame& g){
+  auto code=sbwnames::gameCode(g.id);
+  sbwart::Cover art;
+  if(g.id.substr(0,8)=="00010000")art=sbwart::load(dirs,code);
+  return sbwgui::CoverCard{g.name,code.empty()||g.id.substr(0,8)!="00010000"?g.id:code,false,art.w,art.h,std::move(art.rgb)};
+ });
 }
 static int chooseGame(const string& title,const vector<NamedGame>& games,int* remembered=nullptr){
  if(games.empty())die("No matching games");
@@ -2172,20 +2180,76 @@ static bool chooseMiiMode(MiiMode& mode,bool bulk){
  if(selected<0||selected>=3)return false;
  mode=selected==0?MiiMode::Replace:selected==1?MiiMode::Merge:MiiMode::MatchSlots;return true;
 }
+struct MiiItem { unsigned id; string name; };
+static string miiLabel(const unsigned char* r,const MiiItem& item){
+ char id[22];
+ snprintf(id,sizeof id,"%02x%02x%02x%02x/%02x%02x%02x%02x",r[24],r[25],r[26],r[27],r[28],r[29],r[30],r[31]);
+ return std::to_string(item.id+1)+". "+item.name+"   "+id;
+}
+// Both entry points validate the DB before enumerating physical slots.
+static std::set<unsigned> miiPicker(const vector<unsigned char>& b,const string& title,bool multi){
+ vector<MiiItem> items;
+ for(unsigned i=0;i<MII_SLOTS;i++){
+  auto name=nameOf(miiRecord(b,i));
+  if(!name.empty())items.push_back({i,name});
+ }
+ if(items.empty()){
+  if(multi)die("No named Miis in snapshot");
+  menu(title,{"(empty database)"},"Main database CRC valid; A/B to leave.");
+  return {};
+ }
+ std::set<unsigned> chosen;
+ int cursor=0,last=multi?2:0;
+ bool grid=gui.active();
+ while(!quit){
+  if(grid){
+   int k=cardPicker(title,items,cursor,multi?&chosen:nullptr,[&](const MiiItem& item){
+    constexpr int size=sbwpreview::side;
+    return sbwgui::CoverCard{item.name,"Slot "+std::to_string(item.id+1),false,size,size,
+     sbwpreview::portrait(miiRecord(b,item.id),MII_BYTES)};
+   });
+   if(k==-3&&multi)return chosen;
+   if(k==-2){grid=false;last=cursor+(multi?3:1);continue;}
+   if(k<0)return {};
+   auto& item=items[k];
+   menu(title,{miiLabel(miiRecord(b,item.id),item)},"Physical slot, name and ID | A/B: Back");
+   continue;
+  }
+  vector<string> labels;
+  if(multi)labels={"Continue ("+std::to_string(chosen.size())+" selected)",chosen.size()==items.size()?"Clear all":"Select all"};
+  if(gui.active())labels.push_back("Portrait grid");
+  int start=labels.size();
+  for(auto& item:items){
+   if(multi)labels.push_back(string(chosen.count(item.id)?"[X] ":"[ ] ")+item.name+" | Slot "+std::to_string(item.id+1));
+   else labels.push_back(miiLabel(miiRecord(b,item.id),item));
+  }
+  int k=menu(title,labels,multi?"Merge only | A: toggle | Continue when ready":"Physical slots | Main database CRC valid",last);
+  if(k<0)return {};
+  last=k;
+  if(gui.active()&&k==start-1){grid=true;continue;}
+  if(!multi)return {};
+  if(k==0){if(!chosen.empty())return chosen;continue;}
+  if(k==1){
+   if(chosen.size()==items.size())chosen.clear();
+   else for(auto& item:items)chosen.insert(item.id);
+   continue;
+  }
+  cursor=k-start;
+  unsigned i=items[cursor].id;
+  if(!chosen.erase(i))chosen.insert(i);
+ }
+ return {};
+}
+static void inspectMiis(const vector<unsigned char>& b,const string& title="Backed-up Miis"){
+ logLine(dbReport(b));
+ if(!dbProblem(b).empty()){
+  header("Mii diagnostics");printf("%s\nRaw backup recommended; restore blocked.\n",dbReport(b).c_str());waitReturn();return;
+ }
+ miiPicker(b,title,false);
+}
 static std::set<unsigned> chooseMiiSlots(const vector<unsigned char>& b){
  if(!dbProblem(b).empty())die("Invalid Mii database");
- vector<unsigned> slots;for(unsigned i=0;i<MII_SLOTS;i++)if(!nameOf(miiRecord(b,i)).empty())slots.push_back(i);
- if(slots.empty())die("No named Miis in snapshot");
- std::set<unsigned> chosen;int last=2;
- for(;;){
-  vector<string> labels={"Continue ("+std::to_string(chosen.size())+" selected)",chosen.size()==slots.size()?"Clear all":"Select all"};
-  for(unsigned i:slots)labels.push_back(string(chosen.count(i)?"[X] ":"[ ] ")+nameOf(miiRecord(b,i))+" | Slot "+std::to_string(i+1));
-  int k=menu("Choose individual Miis",labels,"Merge only | A: toggle | Continue when ready",last);
-  if(k<0)return {};
-  last=k;if(k==0){if(!chosen.empty())return chosen;continue;}
-  if(k==1){if(chosen.size()==slots.size())chosen.clear();else chosen.insert(slots.begin(),slots.end());continue;}
-  unsigned i=slots[k-2];if(!chosen.erase(i))chosen.insert(i);
- }
+ return miiPicker(b,"Choose individual Miis",true);
 }
 static void restoreSelectedMiis(const string& device){
  ensureWritable();string src=chooseSource();if(src.empty())return;string file=join(src,"RFL_DB.dat");
@@ -2206,7 +2270,7 @@ static void miiMenu(const string& device){
   int x=menu("Mii Manager",{"Back up Miis","Restore all Miis","Restore selected Miis","View installed Miis","View backup Miis","Back"});
   if(x<0||x==5)return;
   if(x==2){restoreSelectedMiis(device);continue;}
-  if(x==3)inspectMiis(loadNandDB());
+  if(x==3)inspectMiis(loadNandDB(),"Installed Miis");
   else if(x==4){string src=chooseSource();if(!src.empty())inspectMiis(readDBRaw(join(src,"RFL_DB.dat")));}
   else if(x==0){if(confirmBackup("Back up the complete Mii database?")){header("Mii backup");prepareOutput(device);string dest=snapshot("backups");ScanResult r;uiStage("Backing up Mii database");
    try{bool valid=backupMii(join(dest,"RFL_DB.dat"));r.complete=true;r.warnings=!valid;r.summary=outcomeCounts("Mii database",valid?1:0,valid?0:1,0,0)+(valid?"Database copied and validated.":"Raw copy retained; validation failed. Do not restore.");}
@@ -2378,7 +2442,7 @@ int main(int argc,char** argv){
 #elif defined(LISTING_RECOVERY_APP)
  printf("SaveBridge Listing Test 0.3.1 - TMD-only recovery\n");
 #else
- printf("SaveBridge Wii 0.4.4 - initializing IOS access...\n");
+ printf("SaveBridge Wii 0.4.5 - initializing IOS access...\n");
 #endif
  fflush(stdout);
  // IMPORTANT: patch_ahbprot_reset() calls IOS_ReloadIOS(). Any live USB
@@ -2500,7 +2564,7 @@ int main(int argc,char** argv){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
     dashboardUsage=sp.known&&sp.total?int((sp.total-sp.free)*100.0/sp.total):-1;
-    string status="v0.4.4 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
+    string status="v0.4.5 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
     if(!gui.active())status+=" | "+dashboardSpace;
     int i=menu("Main menu",options,status,last);
     if(i<0||i==7)break;
