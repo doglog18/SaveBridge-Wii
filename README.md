@@ -1,8 +1,8 @@
 # SaveBridge Wii
 
-**Back up, clone and migrate your Wii game saves and Miis.**
+**Back up, clone and migrate game saves and Miis on Wii and Dolphin Emulator.**
 
-SaveBridge Wii backs up supported Wii saves and the Mii database to FAT32 SD or USB storage, and restores them on another original Wii. It can create missing save directories for eligible, already-registered disc titles without first launching the game.
+SaveBridge Wii backs up and restores supported game saves and the Mii database. Use a FAT32 SD card or USB drive on an original Wii. In **[Dolphin Emulator](#using-savebridge-in-dolphin-emulator)**, use an emulated SD card. It can create missing save directories for eligible, already-registered disc titles without first launching the game.
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
 
@@ -62,6 +62,15 @@ SaveGame Manager GX is a useful, established save and Mii management tool. SaveB
 Download the current beta Homebrew ZIP from the repository's Releases page, or build the current source using the instructions below. Extract it to the root of a FAT32 SD card or USB drive. Start **SaveBridge Wii** from the Homebrew Channel.
 
 The executable should be at `apps/savebridge_wii/boot.dol`. Existing installations can be upgraded by replacing only the app files; do not remove `savebridge/` or any backup/rollback folders. The app expects IOS58 and AHB access. It does not require installation of a custom IOS or channel.
+
+### Using SaveBridge in Dolphin Emulator
+
+**Tested with Dolphin 2612 and emulated SD storage.** Wii Sports Bowling loaded both tested player records after a Mii slot repair. USB detection failed in Dolphin during testing, so use the emulated SD card for snapshots and covers.
+
+1. Close Dolphin and back up your Dolphin user folder before restoring. Use a separate profile for testing. SaveBridge works with the active profile’s emulated Wii NAND.
+2. Enable the emulated Wii SD card. To restore an existing snapshot, copy its entire numbered folder to the virtual card under `savebridge/backups/`, keeping all metadata files together.
+3. Open the extracted `apps/savebridge_wii/boot.dol` in Dolphin. Confirm **sd: Ready** on the dashboard.
+4. Choose **Back Up Miis & Game Saves** to create a snapshot. Before restoring, run **Verify Backups** and **Tools & Diagnostics → Check backup (preflight)**. Review every confirmation page before allowing writes.
 
 ## Migrating a Wii
 
