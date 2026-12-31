@@ -10,7 +10,7 @@ constexpr int side=88;
 // Read the Wii's big-endian appearance fields directly, independent of host
 // bitfield layout (https://wiibrew.org/wiki/Mii_data). These small, original
 // silhouettes group related features into approximate styles.
-inline std::vector<Color> portrait(const unsigned char* r,size_t len){
+[[gnu::noinline]] inline std::vector<Color> portrait(const unsigned char* r,size_t len){
  if(!r||len<74)return {};
  auto word=[&](int i){return int(r[i])*256+r[i+1];};
  const int face=word(32),hair=word(34),brow=word(38),eyes=word(42),
@@ -26,7 +26,7 @@ inline std::vector<Color> portrait(const unsigned char* r,size_t len){
        locks=hairColors[(hair>>6)&7],stubble=hairColors[(beard>>9)&7],ink=0x33242a;
  auto shade=[](Color c){return c-((c&0xfcfcfc)>>2);};
  std::vector<Color> pixels(side*side,0x20374e);
- auto oval=[&](int x,int y,int w,int h,Color c,int rim=0){
+ auto oval=[&](int x,int y,int w,int h,Color c,int rim=0) __attribute__((noinline)) {
   for(int j=std::max(0,y-h);j<=std::min(side-1,y+h);j++)
    for(int i=std::max(0,x-w);i<=std::min(side-1,x+w);i++){
     int dx=i-x,dy=j-y;
