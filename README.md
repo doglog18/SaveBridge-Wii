@@ -110,7 +110,7 @@ Final result cards stay on screen. Use Left/Right to switch outcome groups (game
 - **Manage Backups → Rollback Manager**: browse numbered rollback snapshots, verify them, and explicitly restore one existing initialized game or the full Mii database. This creates another verified rollback backup before replacement. A Mii rollback requires the original full-file CRC report. This is not a full NAND undo, title installer or listing reversal; it does not remove newly created titles or restore missing content. A verified full NAND backup and recovery method are required before confirming. Never use ordinary rollback if a NAND staging/recovery path is active.
 - **Manage Backups → Storage information**: selected storage capacity, free and used space, when the mounted filesystem exposes those values. The dashboard also shows the free-space summary and usage bar.
 
-Open **Manage Backups → Browse snapshots** and choose the numbered backup you want to check. In this example, Backup 0006 contains two games and 40 Miis.
+Open **Manage Backups → Browse snapshots** and choose the numbered backup you want to check. In this example, Backup 0006 contains two games and 39 Miis.
 
 | Browse snapshots | Choose a source |
 | --- | --- |
@@ -118,7 +118,7 @@ Open **Manage Backups → Browse snapshots** and choose the numbered backup you 
 
 | Run Verify backup | Review each result group |
 | --- | --- |
-| ![Snapshot summary with Verify backup highlighted](docs/screenshots/actions.jpg) | ![Both game archives passed the integrity check](docs/screenshots/verified.jpg) |
+| ![Snapshot summary showing two games and 39 Miis with Verify backup highlighted](docs/screenshots/actions.png) | ![Both game archives passed the integrity check](docs/screenshots/verified.jpg) |
 
 ### Local cover artwork
 
@@ -191,7 +191,7 @@ Before confirming, check the snapshot path, how many local Miis will move and ho
 
 | Choose a Mii restore mode | Review the proposed changes |
 | --- | --- |
-| ![Match backup slots selected for a combined restore](docs/screenshots/modes.jpg) | ![Restore preview showing 40 Miis retained and two existing saves](docs/screenshots/preview.jpg) |
+| ![Match backup slots selected for a combined restore](docs/screenshots/modes.jpg) | ![Restore preview showing 39 Miis retained and two existing saves](docs/screenshots/preview.png) |
 
 Merge never deliberately changes an occupied destination slot or rewrites a Mii ID. It blocks ambiguous/invalid databases or insufficient space rather than partially importing. The normal database has up to 100 local Mii slots. A differing record with a matching or potentially conflicting CreateID keeps the destination version. Miis with the same name but different identities can coexist. All three modes require compatible, valid initialized source and destination databases. Game-specific associations are not guaranteed.
 
