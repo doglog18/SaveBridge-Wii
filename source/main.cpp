@@ -976,7 +976,7 @@ static Difference compareGame(Budget& budget,const GameRestorePlan& gp,const str
  if(existing)measureLive(np(titlePath(p.title),"data"),live);
  bool same=existing&&nandMatchesArchive(p.title,file);
  budget.game(gp.incoming,live,listingWillAdd(gp.listing));
- auto describe=[](const Payload& d){return std::to_string((d.bytes+1023)/1024)+" KiB / "+std::to_string(d.entries)+" entries";};
+ auto describe=[](const Payload& d){return d.blocks()+" / "+std::to_string((d.bytes+1023)/1024)+" KiB";};
  return {compact,existing?describe(live):"No save data",describe(gp.incoming),same?"Identical - no replacement":existing?"Different - replace":"New save"};
 }
 // Called only after the selected save was verified (or found identical).
@@ -1450,6 +1450,7 @@ static ScanResult restoreBatch(const BatchPlan& p){
 }
 #include "backup_manager.h"
 #include "snapshot_extras.h"
+#include "game_status.h"
 #if defined(NAND_INSPECTOR) || defined(HOST_TEST)
 #include "nand_audit.h"
 #endif
@@ -1992,12 +1993,6 @@ static vector<string> gameMenuLabels(const vector<NamedGame>& games){
  for(auto& g:games){auto code=sbwnames::gameCode(g.id);if(code.empty()||g.id.substr(0,8)!="00010000")code=g.id;string suffix=" ["+code+"]";labels.push_back(fitLine(g.name,std::max(4,cols-5-int(suffix.size())))+suffix);}
  return labels;
 }
-static vector<string> coverDirectories(){
- string device=root.substr(0,root.find(':')+1);
- return {join(root,"covers"),device+"/images",device+"/images/2D",device+"/images/3D",device+"/covers",
-  device+"/config/images",device+"/config/images/2D",device+"/apps/usbloader_gx/images",
-  device+"/apps/usbloader_gx/images/2D",device+"/apps/usbloader_gx/covers"};
-}
 // Keep the original item ID across pages and views. Artwork is display-only.
 template<class Item,class Id,class Factory>
 static int cardPicker(const string& title,const vector<Item>& games,int& cursor,std::set<Id>* selected,Factory makeCard){
@@ -2068,14 +2063,25 @@ static sbwart::Cover nativeIcon(const NamedGame& g){
  return {};
 }
 static int coverGamePicker(const string& title,const vector<NamedGame>& games,int& cursor,std::set<string>* selected=nullptr){
- auto dirs=coverDirectories();
+ auto dirs=coverDirectories();BackupIndex index;
  return cardPicker(title,games,cursor,selected,[&](const NamedGame& g){
   auto code=sbwnames::gameCode(g.id);
   sbwart::Cover art;
   if(prefs.icons)art=nativeIcon(g);
   if(!art.valid()&&g.id.substr(0,8)=="00010000")art=sbwart::load(dirs,code);
   if(!art.valid()&&!prefs.icons)art=nativeIcon(g);
-  return sbwgui::CoverCard{g.name,code.empty()||g.id.substr(0,8)!="00010000"?g.id:code,false,art.w,art.h,std::move(art.rgb)};
+  auto card=sbwgui::CoverCard{g.name,code.empty()||g.id.substr(0,8)!="00010000"?g.id:code,false,art.w,art.h,std::move(art.rgb)};
+  try{
+   Payload p;
+   if(g.path.empty()){
+    measureLive(np(titlePath(g.id),"data"),p);card.status=p.blocks();
+    card.state=backupState(index,g.id);
+   }else{
+    if(readArchive(g.path,"",nullptr,nullptr,&p)!=g.id)die("Wrong title");
+    card.status=p.blocks();card.state=card.status;
+   }
+  }catch(const std::exception&){card.state="Check";}
+  return card;
  });
 }
 static int chooseGame(const string& title,const vector<NamedGame>& games,int* remembered=nullptr){
@@ -2135,7 +2141,8 @@ static string chooseArchive(const string& src,const string& title,bool discOnly=
 static void showTitles(){
  header("Reading installed game names");auto games=namedInstalledGames();
  if(games.empty()){header("Installed save titles");progress("No initialized game saves found.");waitReturn();}
- else{int sel=chooseGame("Installed save titles",games);if(sel>=0){header("Installed game details");progress(sbwnames::fullLabel(games[sel].id,games[sel].banner));waitReturn();}}
+ else{int sel=chooseGame("Installed save titles",games);if(sel>=0){header("Installed game details");auto& g=games[sel];Payload p;measureLive(np(titlePath(g.id),"data"),p);
+  progress(sbwnames::fullLabel(g.id,g.banner)+" | "+p.blocks()+" | "+backupState(BackupIndex{},g.id));waitReturn();}}
 }
 static void restoreOne(const string& device){
  ensureWritable();string src=chooseSource();if(src.empty())return;

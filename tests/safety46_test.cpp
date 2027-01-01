@@ -4,6 +4,13 @@
 template<class F>void blocked(F f){bool caught=false;try{f();}catch(const std::exception&){caught=true;}assert(caught);}
 int main(){
  Payload d;d.file(1);d.file(16385);assert(d.clusters==3);
+ Payload p8;p8.file(8*16384);assert(p8.blocks()=="1 block");p8.file(1);assert(p8.blocks()=="2 blocks");
+ Payload rounded;for(int i=0;i<9;i++)rounded.file(1);assert(rounded.blocks()=="2 blocks");
+ auto art=gxPaths("usb:","covers_path = usb1:/Box/\r\ncovers2d_path = USB1:/My Art/2D/\n");
+ assert(art.size()==2&&art[0]=="usb:/My Art/2D"&&art[1]=="usb:/Box");
+ assert(gxPaths("sd:","covers_path=usb1:/art\ncovers2d_path=sd:/../oops").empty());
+ assert(gxPaths("sd:","covers_path=http://example.org\ncovers2d_path=/art/")[0]=="sd:/art");
+ assert(gxPaths("sd:",string(66000,'x')).empty());
  Budget b;b.restore();b.mii();b.game(d,d,true);
  Capacity c{b.fat,b.nand,b.nodes,true,true};b.report(c);
  auto test=c;test.fat--;blocked([&]{b.report(test);});
@@ -23,6 +30,10 @@ int main(){
  memcpy(miiRecord(db,1),a,MII_BYTES);assert(identityStatus(db,0,nullptr)=="Duplicate ID");
  miiRecord(db,1)[24]|=0x80;assert(identityStatus(db,0,nullptr)=="ID conflict");
  char tmp[]="/tmp/sbw-check-XXXXXX";assert(mkdtemp(tmp));root=tmp;
+ string id="0001000052535045";assert(backupState(BackupIndex{},id)=="No backup");
+ auto base=join(root,"backups");fs::create_directories(join(base,"0001"));fs::create_directories(join(base,"0002"));
+ auto file=join(base,"0001/"+id+".sbw");saveText(file,"bad");saveText(join(base,"0002/"+id+".sbw.part"),"partial");
+ assert(BackupIndex{}.latest(id)==file);blocked([&]{backupState(BackupIndex{},id);});
  auto path=join(root,"sbw-ui.cfg");saveText(path,Preferences{}.encode());saveText(path,"SBW2110");
  auto p=Preferences::decode(smallText(path));assert(p.icons&&p.lists&&!p.rumble&&p.encode()=="SBW2110");
  assert(Preferences::decode("SBW1bad").encode()==Preferences{}.encode());

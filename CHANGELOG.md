@@ -4,6 +4,8 @@
 
 - **Backups** run a second scan after writing. Review the automatic verification result and open the detailed report for individual archives, Mii checksums and sidecars. Missing optional metadata can still produce warnings.
 - **Restore** compares installed and archived saves side by side. Matching sizes alone do not determine equality. Review every page before the separate NAND confirmation.
+- **Game grid** shows Wii blocks for the highlighted save and checks installed games against their latest local backups. Restore comparisons show blocks and KiB. Each file rounds up to a 16 KiB NAND cluster, then eight clusters make one display block.
+- **USB Loader GX** custom 2D and 3D cover directories are detected on the selected volume.
 - **Game artwork** uses local covers first, falling back to the first native save icon from `banner.bin`. Switch the priority in Settings. Missing or invalid artwork does not prevent selection.
 - **Mii Manager** shows the highlighted Mii’s identity status. Press A while browsing for a larger portrait, slot and Create ID. A duplicate or conflicting ID requires review. No automatic deletion occurs.
 - **Tools & Diagnostics → Settings** remembers artwork priority, grid or list and remote vibration on the selected device in `savebridge/sbw-ui.cfg`.

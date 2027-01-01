@@ -2,6 +2,11 @@
 // Estimates never credit space freed by a later rename or deletion.
 struct Payload {
  uint64_t bytes=0,clusters=0,entries=0;
+ // IOS allocates each file in 16 KiB clusters. Eight clusters form a Wii block.
+ string blocks()const{
+  auto count=(clusters+7)/8;
+  return std::to_string(count)+(count==1?" block":" blocks");
+ }
  void file(uint64_t n){bytes+=n;clusters+=(n+16383)/16384;entries++;}
 };
 static void measureLive(const string& path,Payload& p,unsigned depth=0){

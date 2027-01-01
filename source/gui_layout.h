@@ -213,7 +213,7 @@ inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi
  return f;
 }
 enum class Badge { None, Male, Female };
-struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;string status{};};
+struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;string status{},state{};};
 inline void genderIcon(Surface& s,int x,int y,Badge badge){
  bool female=badge==Badge::Female;
  Color c=female?0xff9fcd:0x70d5ff;
@@ -234,7 +234,7 @@ inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>
  string sub="Page "+std::to_string(page+1)+"/"+std::to_string(n)+" | ";
  if(focused>=0&&focused<(int)cards.size())sub+=cards[focused].name+" ["+cards[focused].id+"]";
  if(focused>=0&&focused<(int)cards.size()&&!cards[focused].status.empty())sub+=" | "+cards[focused].status;
- else if(focused<0||focused>=(int)cards.size())sub+=multi?"Choose games":"Choose a game";
+ if(focused<0||focused>=(int)cards.size())sub+=multi?"Choose games":"Choose a game";
  base(s,title,sub);
  for(int i=0;i<(int)cards.size()&&i<COVER_PER_PAGE;i++){
   auto r=coverTile(i);auto& c=cards[i];s.rect(r,c.checked?0x203b36:panel);
@@ -255,7 +255,10 @@ inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>
    text(s,r.x+8,r.y+96+j*17,label,fg,2,r.w-16);
   }
   bool mii=c.badge!=Badge::None;
-  text(s,r.x+8,r.y+130,c.id,muted,2,r.w-(mii?40:16));
+  if(!mii&&!c.state.empty()){
+   Color ink=c.state=="Saved"?green:c.state=="Changed"?0xffcf64:c.state=="Check"?0xff8888:muted;
+   text(s,r.x+8,r.y+128,c.state,ink,2,r.w-16);
+  }else text(s,r.x+8,r.y+130,c.id,muted,2,r.w-(mii?40:16));
   if(mii)genderIcon(s,r.x+r.w-29,r.y+125,c.badge);
   if(multi){
    Rect check{r.x+7,r.y+7,17,17};s.rect(check,c.checked?green:panel2);s.frame(check,c.checked?green:muted,2);

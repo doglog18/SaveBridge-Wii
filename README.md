@@ -10,6 +10,8 @@ SaveBridge Wii backs up and restores supported game saves and the Mii database. 
 
 - **Backups** run a second scan after writing. Review the automatic verification result and open the detailed report for individual archives, Mii checksums and sidecars. Missing optional metadata can still produce warnings.
 - **Restore** compares installed and archived saves side by side. Matching sizes alone do not determine equality. Review every page before the separate NAND confirmation.
+- **Game grid** shows Wii blocks for the highlighted save and checks installed games against their latest local backups. Restore comparisons show blocks and KiB. Each file rounds up to a 16 KiB NAND cluster, then eight clusters make one display block.
+- **USB Loader GX** custom 2D and 3D cover directories are detected on the selected volume.
 - **Game artwork** uses local covers first, falling back to the first native save icon from `banner.bin`. Switch the priority in Settings. Missing or invalid artwork does not prevent selection.
 - **Mii Manager** shows the highlighted Mii’s identity status. Press A while browsing for a larger portrait, slot and Create ID. A duplicate or conflicting ID requires review. No automatic deletion occurs.
 - **Tools & Diagnostics → Settings** remembers artwork priority, grid or list and remote vibration on the selected device in `savebridge/sbw-ui.cfg`.
@@ -132,15 +134,21 @@ Open **Manage Backups → Browse snapshots** and choose the numbered backup you 
 | --- | --- |
 | ![Snapshot summary showing two games and 39 Miis with Verify backup highlighted](docs/screenshots/actions.png) | ![Both game archives passed the integrity check](docs/screenshots/verified.jpg) |
 
+### Backup status
+
+Open the installed game grid. **Saved** means the save matches its latest completed .sbw file, including archived attributes. **Changed** means it differs. **No backup** means there is no matching archive in numbered backups on this device. **Check** means a read or validation failed. Use Verify Backup before restoring. Status does not verify other games, sidecars or Miis.
+
+SaveBridge compares one visible page at a time. Large saves can take longer. It uses the newest file modification time for each title, breaking ties by higher slot number. Copying files or changing the clock can affect this order. Import and rollback folders are excluded.
+
 ### Local cover artwork
 
-SaveBridge can reuse PNG covers you already have for **USB Loader GX**. It matches local files to saves by game code. USB Loader GX does not need to be installed or running. SaveBridge does not read its settings, scan its game library, launch games or download artwork. Covers are optional and supplied by you.
+SaveBridge can reuse PNG covers you already have for **USB Loader GX**. It matches local files to saves by game code. USB Loader GX does not need to be installed or running. SaveBridge reads local artwork paths from GXGlobal.cfg. It never edits GX settings, scans the game library, launches games or downloads artwork. Covers are optional and supplied by you.
 
 #### Using USB Loader GX covers
 
 1. Check the device shown at the top of the SaveBridge dashboard. SaveBridge looks for covers on that partition only.
 2. If your covers are already in a folder listed below, leave them there. For example, `sd:/apps/usbloader_gx/images/2D/RSPE01.png` matches the **Wii Sports** save labeled `RSPE` when SD is selected.
-3. If GX uses a custom path or another drive, copy the PNGs into `savebridge/covers/` on the selected device. To override just one cover, use the four-character code shown in SaveBridge, such as `usb:/savebridge/covers/RSPE.png` when using USB.
+3. If GX stores covers on another drive or the configured path is unavailable, copy the PNGs into `savebridge/covers/` on the selected device. To override just one cover, use the four-character code shown in SaveBridge, such as `usb:/savebridge/covers/RSPE.png` when using USB.
 4. Open **Game Save Manager → Back up selected games** for installed saves. To browse a snapshot as shown below, choose **Restore selected games** and select the snapshot. Highlight a game to see its name and code above the grid. Press **A** to check it, then choose **List** to see the same selection by name.
 
 | Eight covers from USB Loader GX | The same selection in List |
@@ -156,13 +164,16 @@ The first usable match wins. SaveBridge checks these folders in order from the r
 | Order | Folders, from left to right |
 | --- | --- |
 | 1 | `savebridge/covers/` |
-| 2–5 | `images/`, `images/2D/`, `images/3D/`, `covers/` |
-| 6–7 | `config/images/`, `config/images/2D/` |
-| 8–10 | `apps/usbloader_gx/images/`, `apps/usbloader_gx/images/2D/`, `apps/usbloader_gx/covers/` |
+| 2 | Configured `covers2d_path`, then `covers_path` in each GX config |
+| 3–6 | `images/`, `images/2D/`, `images/3D/`, `covers/` |
+| 7–8 | `config/images/`, `config/images/2D/` |
+| 9–11 | `apps/usbloader_gx/images/`, `apps/usbloader_gx/images/2D/`, `apps/usbloader_gx/covers/` |
+
+SaveBridge checks for `GXGlobal.cfg` in `apps/usbloader_gx/`, `config/` and `apps/usbloader_gx/config/`, in that order. For example, `covers2d_path = usb1:/My Covers/2D/` works with the first mounted USB volume. Absolute paths beginning with / use the selected volume. Paths to other devices and parent directories are ignored.
 
 **Seeing a placeholder?** Check the region letter and filename first. Within each folder, SaveBridge prefers an exact four-character name like `RSPE.png`. It also accepts a single six-character match like `RSPE01.png`. The save ID lacks the two publisher characters, so if several files start with `RSPE`, put your preferred image in `savebridge/covers/RSPE.png`. Filename matching ignores case.
 
-Use a valid PNG up to 2 MiB, with neither dimension above 1,024 pixels and at most 614,400 pixels total. SaveBridge skips folders with more than 20,000 entries and caches thumbnails for one page at a time. If no usable image is found, the placeholder has no effect on backup or restore.
+Use a valid PNG up to 2 MiB, with neither dimension above 1,024 pixels and at most 614,400 pixels total. SaveBridge skips folders with more than 20,000 entries and caches thumbnails for one page at a time. When no PNG works, SaveBridge tries the first 48×48 icon from the installed or archived Wii save banner. If that fails too, the placeholder has no effect on backup or restore.
 
 #### Navigating the grid
 
