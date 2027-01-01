@@ -232,9 +232,16 @@ inline void genderIcon(Surface& s,int x,int y,Badge badge){
 inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>& cards,int first,int total,int selected,bool multi,unsigned numSelected,int px=-1,int py=-1,int control=-1){
  int page=first/COVER_PER_PAGE,n=pages(total,COVER_PER_PAGE),focused=selected-first;
  string sub="Page "+std::to_string(page+1)+"/"+std::to_string(n)+" | ";
- if(focused>=0&&focused<(int)cards.size())sub+=cards[focused].name+" ["+cards[focused].id+"]";
- if(focused>=0&&focused<(int)cards.size()&&!cards[focused].status.empty())sub+=" | "+cards[focused].status;
- if(focused<0||focused>=(int)cards.size())sub+=multi?"Choose games":"Choose a game";
+ if(focused>=0&&focused<(int)cards.size()){
+  auto& card=cards[focused];
+  // Pagination is already in the footer. Keep the block count visible even for long titles.
+  if(card.badge==Badge::None&&!card.status.empty())
+   sub=card.status+" | "+card.id+" | "+card.name;
+  else{
+   sub+=card.name+" ["+card.id+"]";
+   if(!card.status.empty())sub+=" | "+card.status;
+  }
+ }else sub+=multi?"Choose games":"Choose a game";
  base(s,title,sub);
  for(int i=0;i<(int)cards.size()&&i<COVER_PER_PAGE;i++){
   auto r=coverTile(i);auto& c=cards[i];s.rect(r,c.checked?0x203b36:panel);
