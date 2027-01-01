@@ -1697,8 +1697,7 @@ static string chooseSource(const string& only=""){
   closedir(d);std::sort(slots.rbegin(),slots.rend());
   for(auto& n:slots){
    string path=join(base,n);struct stat st{};if(stat(path.c_str(),&st)||!S_ISDIR(st.st_mode))continue;
-   auto name=group=="backups"?snapshotName(path):"";
-   paths.push_back(path);labels.push_back((group=="backups"?"Backup ":"Rollback ")+n+"  "+(name.empty()?dateLabel(st.st_mtime):name));
+   paths.push_back(path);labels.push_back((group=="backups"?"Backup ":"Rollback ")+n+"  "+dateLabel(st.st_mtime));
   }
  }
  if(paths.empty())die("No matching snapshots found");
@@ -2422,14 +2421,8 @@ static void browseBackups(const string& device){
  }
  string src=chooseSource();if(src.empty())return;
  for(;;){
-  auto info=snapshotInfo(src);bool named=src.rfind(join(root,"backups")+"/",0)==0;
-  string label=named?snapshotName(src):"";
-  vector<string> options={"Browse game saves","Browse Miis","Verify backup","Snapshot details"};
-  if(named)options.push_back("Name this backup");
-  options.push_back("Back");
-  int k=menu(label.empty()?"Backup snapshot":label,options,snapshotContents(info));
-  if(k<0||k==int(options.size())-1)return;
-  if(k==4){renameBackup(device,src,label);continue;}
+  auto info=snapshotInfo(src);int k=menu("Backup snapshot",{"Browse game saves","Browse Miis","Verify backup","Snapshot details","Back"},snapshotContents(info));
+  if(k<0||k==4)return;
   if(k==0)browseSnapshotGames(src);
   else if(k==1){if(info.hasMii)inspectMiis(readDBRaw(join(src,"RFL_DB.dat")));else{header("Backup details");progress("No Mii database in this snapshot.");waitReturn();}}
   else if(k==2)verifySource(device,src);

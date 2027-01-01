@@ -14,7 +14,7 @@ namespace sbwgui {
 using std::string;using std::vector;
 constexpr int W=640,H=480,LIST_ROWS=7,DETAIL_ROWS=12;
 using Color=uint32_t;
-inline Color bg=0x101b2e,panel=0x1c2c43,panel2=0x253a55,fg=0xf1f6fd,muted=0xb4c7dc,
+constexpr Color bg=0x101b2e,panel=0x1c2c43,panel2=0x253a55,fg=0xf1f6fd,muted=0xb4c7dc,
  blue=0x60b9ff,green=0x79e4b2,amber=0xffcc73,red=0xff9292,white=0xffffff;
 struct Rect{int x,y,w,h;bool contains(int px,int py)const{return px>=x&&py>=y&&px<x+w&&py<y+h;}};
 inline Rect tile(int i){return {32+(i%2)*294,108+(i/2)*76,282,66};}

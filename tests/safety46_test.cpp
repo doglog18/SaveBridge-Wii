@@ -23,10 +23,8 @@ int main(){
  memcpy(miiRecord(db,1),a,MII_BYTES);assert(identityStatus(db,0,nullptr)=="Duplicate ID");
  miiRecord(db,1)[24]|=0x80;assert(identityStatus(db,0,nullptr)=="ID conflict");
  char tmp[]="/tmp/sbw-check-XXXXXX";assert(mkdtemp(tmp));root=tmp;
- auto path=join(root,"sbw-name.txt");saveText(path,"WII SPORTS");assert(snapshotName(root)=="WII SPORTS");
- saveText(path,"FAMILY");assert(snapshotName(root)=="FAMILY");
- saveText(path,"../BAD");assert(snapshotName(root).empty());
- auto p=Preferences::decode("SBW11110");assert(p.icons&&p.lists&&p.contrast&&!p.rumble&&p.encode()=="SBW11110");
+ auto path=join(root,"sbw-ui.cfg");saveText(path,Preferences{}.encode());saveText(path,"SBW2110");
+ auto p=Preferences::decode(smallText(path));assert(p.icons&&p.lists&&!p.rumble&&p.encode()=="SBW2110");
  assert(Preferences::decode("SBW1bad").encode()==Preferences{}.encode());
  ScanResult r;r.complete=true;autoVerify(r,root,{"0001000052535045"},false);assert(!r.complete&&r.warnings);
  // A present but corrupt archive must not pass the automatic scan.

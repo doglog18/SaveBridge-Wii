@@ -1,9 +1,6 @@
 #pragma once
 static void applyPreferences(Preferences p){
  prefs=p;gui.rumbleEnabled=p.rumble;
- sbwgui::blue=p.contrast?0xffda70:0x60b9ff;
- sbwgui::muted=p.contrast?0xffffff:0xb4c7dc;
- sbwgui::bg=p.contrast?0x04090f:0x101b2e;
 }
 static void settingsMenu(const string& device){
  int pos=0;
@@ -11,48 +8,16 @@ static void settingsMenu(const string& device){
   pos=menu("Settings",{
    string("Game artwork  [")+(prefs.icons?"Save icons]":"Covers]"),
    string("Default view  [")+(prefs.lists?"List]":"Grid]"),
-   string("Theme  [")+(prefs.contrast?"High contrast]":"Midnight]"),
    string("Remote vibration  [")+(prefs.rumble?"On]":"Off]"),
    "Reset preferences","Back"},"A: Change and save to "+device+"   B: Back",pos);
-  if(pos<0||pos==5)return;
+  if(pos<0||pos==4)return;
   auto p=prefs;
   if(pos==0)p.icons=!p.icons;
   if(pos==1)p.lists=!p.lists;
-  if(pos==2)p.contrast=!p.contrast;
-  if(pos==3)p.rumble=!p.rumble;
-  if(pos==4)p={};
+  if(pos==2)p.rumble=!p.rumble;
+  if(pos==3)p={};
   prepareOutput(device);saveText(join(root,"sbw-ui.cfg"),p.encode());applyPreferences(p);
  }
-}
-static void renameBackup(const string& device,const string& src,string label){
- int choice=menu("Name this backup",{"BEFORE RESTORE","WII SPORTS","FAMILY","MIGRATION","Custom name","Back"},"Only the label changes. Files stay in place.");
- if(choice<0||choice==5)return;
- if(choice<4){const char* names[]={"BEFORE RESTORE","WII SPORTS","FAMILY","MIGRATION"};label=names[choice];}
- else{
-  label.resize(18,' ');int cursor=0;
-  while(!quit){
-   header("Custom name");
-   if(gui.active())gui.frame([&](sbwgui::Surface& sf){
-    using namespace sbwgui;
-    base(sf,"Name this backup","Up/down: Letter    Left/right: Move");
-    for(int i=0;i<18;i++){
-     Rect r{34+32*i,190,28,54};sf.rect(r,panel);
-     if(i==cursor)sf.frame(r,blue,3);
-     text(sf,r.x+6,r.y+16,label.substr(i,1),fg,2,22);
-    }
-    footer(sf,"A: Save    B: Cancel    -: Clear letter");
-   });else printf("%s\n%*s^\nUp/down: letter Left/right: move A: save B: cancel\n",label.c_str(),cursor,"");
-   auto k=key(true);
-   if(k==HOME){quit=true;return;}if(k==B)return;
-   if(k==A)break;
-   if(k==LEFT||k==RIGHT)cursor=(cursor+(k==LEFT?17:1))%18;
-   if(k==MINUS)label[cursor]=' ';
-   if(k==UP||k==DOWN)label[cursor]=alphabet[(alphabet.find(label[cursor])+(k==UP?1:alphabet.size()-1))%alphabet.size()];
-  }
-  label.erase(label.find_last_not_of(' ')+1);
-  if(quit||label.empty())return;
- }
- prepareOutput(device);saveText(join(src,"sbw-name.txt"),label);
 }
 static bool reviewChanges(const vector<Difference>& rows,const Budget& budget){
  string space=budget.check();

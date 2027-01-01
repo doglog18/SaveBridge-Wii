@@ -41,17 +41,12 @@ static void saveText(const string& path,const string& value){
  }
  if(present&&remove(old.c_str()))die("Old settings retained at "+old);
 }
-static const string alphabet=" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
-static string snapshotName(const string& dir){
- auto s=smallText(join(dir,"sbw-name.txt"));
- return s.size()<=18&&s.find_first_not_of(alphabet)==string::npos?s:"";
-}
 struct Preferences{
- bool icons=false,lists=false,contrast=false,rumble=true;
- string encode()const{return string("SBW1")+(icons?'1':'0')+(lists?'1':'0')+(contrast?'1':'0')+(rumble?'1':'0');}
+ bool icons=false,lists=false,rumble=true;
+ string encode()const{return string("SBW2")+(icons?'1':'0')+(lists?'1':'0')+(rumble?'1':'0');}
  static Preferences decode(const string& s){
-  if(s.size()!=8||s.substr(0,4)!="SBW1"||s.find_first_not_of("01",4)!=string::npos)return {};
-  return {s[4]=='1',s[5]=='1',s[6]=='1',s[7]=='1'};
+  if(s.size()!=7||s.substr(0,4)!="SBW2"||s.find_first_not_of("01",4)!=string::npos)return {};
+  return {s[4]=='1',s[5]=='1',s[6]=='1'};
  }
 };
 static Preferences prefs;
