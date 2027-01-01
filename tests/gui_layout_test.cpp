@@ -38,15 +38,23 @@ int main(int argc,char** argv){
  assert(coverPageSelection(6,17,1)==14&&coverPageSelection(14,17,1)==16);
  assert(coverPageSelection(16,17,-1)==8&&coverPageSelection(0,17,-1)==0);
  auto focus=moveCoverFocus({1,-1},17,0,1,true,true);assert(focus.selected==5&&focus.control==-1);
- focus=moveCoverFocus(focus,17,0,1,true,true);assert(focus.control==1); // D-pad reaches List
- focus=moveCoverFocus(focus,17,1,0,true,true);assert(focus.control==2); // Continue
+ focus=moveCoverFocus(focus,17,0,1,true,true);assert(focus.control==ToggleAll); // second column reaches Select all
+ focus=moveCoverFocus(focus,17,1,0,true,true);assert(focus.control==ContinueSelection); // Continue
  focus=moveCoverFocus(focus,17,0,-1,true,true);assert(focus.selected==5&&focus.control==-1);
- focus=moveCoverFocus({6,-1},8,0,1,true,false);assert(focus.control==1); // no selection, Continue disabled
+ focus=moveCoverFocus({6,-1},8,0,1,true,false);assert(focus.control==ToggleAll); // no selection, Continue disabled
  focus=moveCoverFocus({9,-1},10,0,1,false,false);assert(focus.control==1); // partial page, List reachable
  focus=moveCoverFocus({3,-1},8,1,0,false,false);assert(focus.selected==3); // no row wrap
  assert(coverControlHit(8,0,coverPrev.x+2,coverPrev.y+2,true,true)==-1);
- assert(coverControlHit(8,0,coverDone.x+2,coverDone.y+2,true,false)==-1);
- assert(coverControlHit(9,0,coverNext.x+2,coverNext.y+2,false,false)==3);
+ auto all=selectionControls[ToggleAll],done=selectionControls[ContinueSelection];
+ assert(coverControlHit(8,0,done.x+2,done.y+2,true,false)==-1);
+ assert(coverControlHit(39,4,all.x+2,all.y+2,true,false)==ToggleAll);
+ assert(coverControlHit(39,4,done.x+2,done.y+2,true,true)==ContinueSelection);
+ assert(!coverControlEnabled(ToggleAll,0,8,false,false));
+ assert(width("Select all",2)<=all.w-12&&width("Clear all",2)<=all.w-12);
+ assert(moveCoverFocus({0,-1},1,0,1,true,false).control==ListView);
+ assert(moveCoverFocus({0,ListView},1,1,0,true,false).control==ToggleAll);
+ assert(moveCoverFocus({0,ToggleAll},1,1,0,true,false).control==ToggleAll);
+ assert(coverControlHit(9,0,coverNext.x+2,coverNext.y+2,false,false)==NextPage);
  assert(pages(0)==1&&pages(15)==3&&percent(16,25)==64&&percent(100,25)==100&&percent(1,0)==0);
  auto counts=parseCounts("BACKUP COMPLETE\nGame archives results:\n  Successful: 12  |  Failed: 3\n  Skipped: 4  |  Not attempted: 5\nMii database results:\n  Successful: 1  |  Failed: 0\n  Skipped: 0  |  Not attempted: 0\n");
  assert(counts.size()==2&&counts[0].title=="Game archives"&&counts[0].success==12&&counts[0].failed==3&&counts[0].skipped==4&&counts[0].notRun==5&&counts[1].success==1);

@@ -2047,8 +2047,13 @@ static int cardPicker(const string& title,const vector<Item>& games,int& cursor,
    if(focus.control>=0){
     if(!sbwgui::coverControlEnabled(focus.control,page,games.size(),multi,picked!=0))continue;
     gui.feedback();
-    if(focus.control==1){cursor=focus.selected;return -2;}
-    if(focus.control==2){cursor=focus.selected;return -3;}
+    if(focus.control==sbwgui::ListView){cursor=focus.selected;return -2;}
+    if(focus.control==sbwgui::ToggleAll&&selected){
+     if(selected->size()==games.size())selected->clear();
+     else for(const auto& item:games)selected->insert(item.id);
+     continue;
+    }
+    if(focus.control==sbwgui::ContinueSelection){cursor=focus.selected;return -3;}
     focus.selected=sbwgui::coverPageSelection(focus.selected,games.size(),focus.control==0?-1:1);
     focus.control=-1;continue;
    }
@@ -2159,90 +2164,34 @@ static void showTitles(){
  else{int sel=chooseGame("Installed save titles",games);if(sel>=0){header("Installed game details");auto& g=games[sel];Payload p;measureLive(np(titlePath(g.id),"data"),p);
   progress(sbwnames::fullLabel(g.id,g.banner)+" | "+p.blocks()+" | "+backupState(BackupIndex{},g.id));waitReturn();}}
 }
-static void restoreOne(const string& device){
- ensureWritable();string src=chooseSource();if(src.empty())return;
- string file=chooseArchive(src,"Select one save to restore");if(file.empty())return;
- UidTable uids;bool hasUID=false;try{uids=loadUidTable();hasUID=true;}catch(...){}
- auto gp=planGameRestore(file,hasUID?&uids:nullptr);auto plan=gp.save;
- if(!eligible(plan.state))die(planLabel(plan.state));
- bool create=plan.state==SaveState::MissingTitle||plan.state==SaveState::MissingData;
- string display=archiveLabel(file,plan.title);
- Budget budget;budget.restore();auto comparison=compareGame(budget,gp,file,display);
- if(!reviewChanges({comparison},budget))return;
- string listing=gp.listing==ListingState::NotApplicable?"":("\n"+string(listingLabel(gp.listing)));
- if(confirm(string(create?"Create missing save for ":"Restore save for ")+display+"?\nSource: "+file+listing,gp.listing==ListingState::ReadyUnsigned)){
-  header("Game save restore");prepareOutput(device);ScanResult r;
-  scanProgress("Restoring",1,1,display);
-  bool verified=false,changed=true,listingVerified=false,listingAttempted=false;string issue,listingJournal;
-  try{
-   budget.check();prepareRestore();
-   UidTable fresh;bool readable=false;try{fresh=loadUidTable();readable=true;}catch(...){}
-   auto check=planGameRestore(file,readable?&fresh:nullptr);
-   if(check.save.title!=plan.title||check.save.state!=plan.state||check.save.archiveCrc!=plan.archiveCrc||check.listing!=gp.listing)die("Title state changed since preflight");
-   if(create)createMissingSave(file,&check.save);else changed=restoreTitle(file,&check.save);
-   verified=true;
-   if(quit||externalIoFault)die("Save verified; stopped before listing check");
-   if(listingWillAdd(gp.listing)){
-    listingAttempted=true;auto lr=journalOneListing(src,file,gp.listing);
-    listingJournal=lr.summary;listingVerified=lr.complete;
-    r.complete=lr.complete;
-   }else{applyListing(file,gp.listing);r.complete=true;r.warnings=gp.listing!=ListingState::NotApplicable&&gp.listing!=ListingState::Preserve;}
-  }catch(const std::exception& e){issue=string("STOP: ")+e.what();}
-  r.summary=outcomeCounts("Game saves",verified?1:0,verified?0:1,0,0)+
-   "Game: "+display+"\n";
-  if(verified)r.summary+="Save: "+(create?string("Created and verified"):(changed?string("Restored and verified"):string("Already identical")))+"\n";
-  if(listingWillAdd(gp.listing))r.summary+=outcomeCounts("Disc listings",listingVerified?1:0,listingAttempted&&!listingVerified?1:0,0,listingAttempted?0:1);
-  else r.summary+="Disc listing: "+string(listingLabel(gp.listing))+"\n";
-  r.summary+=listingJournal+issue+"\n";
-  logLine(r.summary);waitScanResult("Game restore results",r,"game_restore.txt");
- }
-}
 static void gameMenu(const string& device){
  while(!quit&&!externalIoFault){
-  int x=menu("Game Save Manager",{"Back up a game","Restore a game","Back up selected games","Restore selected games","Browse installed saves","Back"});
-  if(x<0||x==5)return;
-  if(x==2){
+  int x=menu("Game Save Manager",{"Back up selected games","Restore selected games","Browse installed saves","Back"});
+  if(x<0||x==3)return;
+  if(x==0){
    header("Reading installed game names");auto games=namedInstalledGames();
    auto chosen=chooseGames("Select games to back up",games);
-   if(!chosen.empty()&&confirmBackup("Back up "+std::to_string(chosen.size())+" selected game saves? Miis will not be included.")){
+   if(chosen.empty())continue;
+   string prompt="Back up "+std::to_string(chosen.size())+(chosen.size()==1?" selected game save?":" selected game saves?");
+   if(chosen.size()==1)for(auto& g:games)if(chosen.count(g.id))prompt+="\n"+sbwnames::fullLabel(g.id,g.banner);
+   if(confirmBackup(prompt+"\nMiis will not be included.")){
     header("Back up selected games");prepareOutput(device);auto r=backupEverything(&chosen,false);waitScanResult("Game backup results",r,"selected_game_backup.txt");
    }
    continue;
   }
-  if(x==3){
+  if(x==1){
    ensureWritable();string src=chooseSource();if(src.empty())continue;
    header("Reading backup game names");auto games=namedArchiveGames(src);auto chosen=chooseGames("Select games to restore",games);
    if(chosen.empty())continue;
    header("Selected games preflight");prepareOutput(device);auto p=planBatch(src,MiiMode::Replace,&chosen,false);
    if(!p.ready&&!p.create){header("Restore blocked");progress("No selected game is eligible.");progress(batchPreview(p));waitReturn();continue;}
    string list;for(auto& item:p.items)list+=item.label+" - "+planLabel(item.state)+"\n";
-   if(reviewChanges(p.changes,p.budget)&&confirm(batchPreview(p)+"Restore "+std::to_string(chosen.size())+" selected games? Miis and unselected saves will not change.\n"+list,p.listingUnsigned>0)){
+   if(reviewChanges(p.changes,p.budget)&&confirm(batchPreview(p)+"Restore "+std::to_string(chosen.size())+(chosen.size()==1?" selected game?":" selected games?")+" Miis and unselected saves will not change.\n"+list,p.listingUnsigned>0)){
     header("Restore selected games");auto r=restoreBatch(p);waitScanResult("Game restore results",r,"selected_game_restore.txt");
    }
    continue;
   }
-  if(x==4)showTitles();
-  else if(x==0){header("Reading installed game names");auto games=namedInstalledGames();auto list=gameMenuLabels(games);if(list.empty())die("No game saves");
-   int n=chooseGame("Choose game to back up",games);
-   if(n>=0&&confirmBackup("Back up "+sbwnames::fullLabel(games[n].id,games[n].banner)+"?")){
-    header("Game backup");prepareOutput(device);backupBudget({games[n].id},false).check();string dest=snapshot("backups");
-    scanProgress("Backing up",1,1,sbwnames::fullLabel(games[n].id,games[n].banner));
-    ScanResult r;bool saved=false,ownership=false,tmd=false;string issue;
-    bool disc=games[n].id.substr(0,8)=="00010000";
-    try{
-     auto fresh=backupTitle(games[n].id,dest);saved=true;
-     try{
-      auto uids=loadUidTable();auto proof=captureSaveMeta(fresh.file,uids,&fresh);ownership=true;
-      if(disc){bool empty=captureDiscMeta(fresh.file,uids,&proof);tmd=true;if(empty)r.details+="Original TMD has empty signature.\n";}
-     }catch(const std::exception& e){issue=string("Optional metadata unavailable: ")+e.what();}
-     r.complete=!externalIoFault;r.warnings=!ownership||(disc&&!tmd);
-    }catch(const std::exception& e){issue=string("STOP: ")+e.what();}
-    r.summary=outcomeCounts("Game archives",saved?1:0,saved?0:1,0,0)+"Game: "+sbwnames::fullLabel(games[n].id,games[n].banner)+"\nSnapshot: "+dest+"\n";
-    if(saved){r.summary+="Ownership metadata: "+string(ownership?"verified":"unavailable")+"\n";if(disc)r.summary+="Disc listing metadata: "+string(tmd?"verified":"unavailable")+"\n";}
-    if(!issue.empty())r.summary+=issue+"\n";
-    autoVerify(r,dest,{games[n].id},false);waitScanResult("Game backup results",r,"game_backup.txt");
-   }
-  }else if(x==1)restoreOne(device);
+  if(x==2)showTitles();
  }
 }
 static bool chooseMiiMode(MiiMode& mode,bool bulk){

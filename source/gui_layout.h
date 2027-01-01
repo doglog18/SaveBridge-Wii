@@ -173,12 +173,24 @@ inline int coverHit(int count,int page,int x,int y){
  return -1;
 }
 constexpr Rect coverPrev{32,407,104,34},coverList{146,407,108,34},coverDone{264,407,224,34},coverNext{500,407,108,34};
-constexpr std::array<Rect,4> coverControls{coverPrev,coverList,coverDone,coverNext};
+enum GridButton { PreviousPage, ListView, ToggleAll, ContinueSelection, NextPage, ButtonCount };
+constexpr std::array<Rect,ButtonCount> browseControls{coverPrev,coverList,Rect{},coverDone,coverNext};
+constexpr std::array<Rect,ButtonCount> selectionControls{{
+ {32,407,40,34},{80,407,76,34},{164,407,164,34},{336,407,224,34},{568,407,40,34}
+}};
+inline const auto& gridControls(bool multi){return multi?selectionControls:browseControls;}
 inline bool coverControlEnabled(int control,int page,int count,bool multi,bool anySelected){
- switch(control){case 0:return page>0;case 1:return true;case 2:return multi&&anySelected;case 3:return page+1<pages(count,COVER_PER_PAGE);default:return false;}
+ switch(control){
+  case PreviousPage:return page>0;
+  case ListView:return true;
+  case ToggleAll:return multi&&count>0;
+  case ContinueSelection:return multi&&anySelected;
+  case NextPage:return page+1<pages(count,COVER_PER_PAGE);
+  default:return false;
+ }
 }
 inline int coverControlHit(int count,int page,int x,int y,bool multi,bool anySelected){
- for(int i=0;i<4;i++)if(coverControlEnabled(i,page,count,multi,anySelected)&&coverControls[i].contains(x,y))return i;
+ for(int i=0;i<ButtonCount;i++)if(coverControlEnabled(i,page,count,multi,anySelected)&&gridControls(multi)[i].contains(x,y))return i;
  return -1;
 }
 inline int coverPageSelection(int selected,int count,int change){
@@ -195,7 +207,7 @@ inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi
  auto enabled=[&](int c){return coverControlEnabled(c,page,count,multi,anySelected);};
  if(f.control>=0){
   if(dy<0){f.control=-1;return f;}
-  if(dx)for(int c=f.control+dx;c>=0&&c<4;c+=dx)if(enabled(c)){f.control=c;break;}
+  if(dx)for(int c=f.control+dx;c>=0&&c<ButtonCount;c+=dx)if(enabled(c)){f.control=c;break;}
   return f;
  }
  int local=f.selected-first,col=local%COVER_COLS;
@@ -205,8 +217,13 @@ inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi
   if(local<COVER_COLS&&first+COVER_COLS<=last)f.selected=std::min(last,f.selected+COVER_COLS);
   else{
    // Match the column to the footer; skip controls unavailable on this page.
-   int best=1,distance=10;
-   for(int c=0;c<4;c++)if(enabled(c)&&std::abs(c-col)<distance){best=c;distance=std::abs(c-col);}
+   auto tile=coverTile(local);
+   int best=ListView,distance=W;
+   for(int c=0;c<ButtonCount;c++)if(enabled(c)){
+    auto button=gridControls(multi)[c];
+    int delta=std::abs(button.x+button.w/2-(tile.x+tile.w/2));
+    if(delta<distance){best=c;distance=delta;}
+   }
    f.control=best;
   }
  }
@@ -272,10 +289,13 @@ inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>
    if(c.checked){s.rect({check.x+4,check.y+8,3,5},bg);s.rect({check.x+7,check.y+11,4,3},bg);s.rect({check.x+10,check.y+5,3,8},bg);}
   }
  }
- button(s,coverPrev,"< Prev",page?panel2:panel);button(s,coverList,"List");
- button(s,coverDone,multi?"Continue ("+std::to_string(numSelected)+")":std::to_string(page+1)+"/"+std::to_string(n),multi&&numSelected?0x19534d:panel);
- button(s,coverNext,"Next >",page+1<n?panel2:panel);
- if(coverControlEnabled(control,page,total,multi,numSelected!=0))s.frame(coverControls[control],blue,3);
+ const auto& controls=gridControls(multi);
+ button(s,controls[PreviousPage],multi?"<":"< Prev",page?panel2:panel);
+ button(s,controls[ListView],"List");
+ if(multi)button(s,controls[ToggleAll],numSelected==unsigned(total)?"Clear all":"Select all",0x284971);
+ button(s,controls[ContinueSelection],multi?"Continue ("+std::to_string(numSelected)+")":std::to_string(page+1)+"/"+std::to_string(n),multi&&numSelected?0x19534d:panel);
+ button(s,controls[NextPage],multi?">":"Next >",page+1<n?panel2:panel);
+ if(coverControlEnabled(control,page,total,multi,numSelected!=0))s.frame(controls[control],blue,3);
  footer(s,multi?"A: Toggle/Select   +/-: Page   B: Cancel":"A: Select   +/-: Page   B: Back");
  if(px>=0&&py>=0)pointer(s,px,py);
 }

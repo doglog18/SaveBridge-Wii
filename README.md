@@ -8,6 +8,7 @@ SaveBridge Wii backs up and restores supported game saves and the Mii database. 
 
 ## v0.4.6 Beta • Test build
 
+- **Game Save Manager** uses Back up selected games and Restore selected games for one or more saves. Both the game and Mii selection grids have **Select all** and **Clear all** across every page. Press A on individual cards to adjust your selection, then choose **Continue** to review. Selecting games alone leaves Miis out.
 - **Mii Manager → Back up selected Miis** saves only checked local Miis in a numbered backup. Press A to select one or more portraits, choose Continue and review the names and slots. Use **Restore selected Miis** to merge the records back. Existing Miis keep their slots and edits.
 - **Backups** run a second scan after writing. Review the automatic verification result and open the detailed report for individual archives, Mii checksums and sidecars. Missing optional metadata can still produce warnings.
 - **Restore** compares installed and archived saves side by side. Matching sizes alone do not determine equality. Review every page before the separate NAND confirmation.
@@ -104,7 +105,7 @@ The executable should be at `apps/savebridge_wii/boot.dol`. Existing installatio
 
 ### Game names and reports
 
-Choose **Game Save Manager → Back up a game / Restore a game / Browse installed saves** or **Manage Backups → Browse snapshots → Browse game saves** on the dashboard. SaveBridge reads the name field of each existing Wii save's `banner.bin` (including inside old `.sbw` archives), then uses a curated built-in database of common disc games if the banner is missing, generic or unsupported by the Wii console font. Unknown titles remain selectable by their ID. Only the display changes: title IDs, archive names, metadata and the SBW1 format are unchanged. You do not need to re-back up an existing archive.
+Choose **Game Save Manager → Back up selected games / Restore selected games / Browse installed saves** or **Manage Backups → Browse snapshots → Browse game saves** on the dashboard. SaveBridge reads the name field of each existing Wii save's `banner.bin` (including inside old `.sbw` archives), then uses a curated built-in database of common disc games if the banner is missing, generic or unsupported by the Wii console font. Unknown titles remain selectable by their ID. Only the display changes: title IDs, archive names, metadata and the SBW1 format are unchanged. You do not need to re-back up an existing archive.
 
 | Choose one or more games | Work with Miis separately |
 | --- | --- |
@@ -193,7 +194,7 @@ Each card shows a name, the original database slot and a blue ♂ or pink ♀ fr
 
 - Use the Wii Remote pointer or D-pad to highlight a card. Press **+** or **−** to change pages.
 - While browsing, press **A** for the highlighted Mii’s name, slot and ID. Choose **List** to scan names and IDs, then **Portrait grid** to return.
-- Under **Restore selected Miis**, **A** checks or unchecks a Mii. Selections persist between pages and views. Choose **Continue** to review the merge or **B** to cancel.
+- Under **Back up selected Miis** and **Restore selected Miis**, **A** checks or unchecks a Mii. Selections persist between pages and views. Choose **Continue** to review the merge or **B** to cancel.
 
 ![Individual Mii selection with slots 9 and 14 checked and Continue showing two selections](docs/screenshots/mii-selected.jpg)
 
