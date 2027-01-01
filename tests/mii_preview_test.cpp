@@ -11,6 +11,15 @@ int main(){
  const auto original=data;
  const auto image=render();
  assert(image.size()==side*side&&render()==image&&data==original);
+ // Check whites on both sides of both irises, away from the catchlight.
+ for(int style:{2,4,20,43,44,0}){
+  data=original;data[40]=style<<2;data[42]=0xa8;
+  auto face=render();
+  for(int x:{71,105})for(int sign:{-1,1}){
+   auto color=face[43*side+(x+sign*9)/2];
+   assert((color>>16)>245&&((color>>8)&255)>245&&(color&255)>245);
+  }
+ }
  for(int field:{1,32,34,41,48,50,52}){
   data=original;
   data[field]^=field==1?2:field==41?4:field==34?60:128;

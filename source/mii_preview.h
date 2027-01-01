@@ -142,25 +142,27 @@ inline Cut haircut(int id){
    a.arc(bx,by,8+((brow>>9)&15),browType==19?5:browType==1?0:3,d*tilt,thick,hairColors[brow>>13]);
   }
   int tiltEye=d*((r[41]>>5)-4);
-  Color pupil=iris[std::min(5,eyes>>13)];
+  Color eyeColor=iris[std::min(5,eyes>>13)];
   int radius=3+size;
   bool lashes=eye==20||eye==30||eye==35||eye==37||eye==38||eye==40;
-  if(eye==43||eye==44||eye==2||eye==20||eye==4){
-   a.oval(x,eyeY,radius-1,radius+1,pupil);
-  }else if(eye==11||eye==12||eye==36){
+  if(eye==11||eye==12||eye==36){
    a.arc(x,eyeY,5+size,eye==11?4:-3,tiltEye,2,ink);
   }else{
-   int tall=(eye==17||eye==18||eye==32)?radius-2:radius+2;
-   a.oval(x,eyeY,radius+5,tall+1,0xfffdfa);
-   a.oval(x,eyeY,radius,tall,pupil);
-   a.oval(x,eyeY,std::max(2,radius-3),std::max(2,tall-2),0x181414);
-   a.arc(x,eyeY-tall,4+size,3,tiltEye,2,ink);
+   // Leave at least two output pixels of white on either side of the iris.
+   bool round=eye==43||eye==44||eye==2||eye==20||eye==4;
+   int tall=(eye==17||eye==18||eye==32)?std::max(3,radius-2):radius+(round?1:2);
+   int wide=radius+(round?4:6);
+   a.oval(x,eyeY,wide,tall+1,0xfffdfa);
+   a.oval(x,eyeY,radius,tall,eyeColor);
+   a.oval(x,eyeY,std::max(2,radius-3),std::max(2,tall-3),0x151418);
+   if(!round)a.arc(x,eyeY-tall,4+size,3,tiltEye,2,ink);
+   int light=radius>=5?2:1;
+   a.oval(x-light,eyeY-light,light,light,0xffffff);
   }
   if(lashes){
    a.arc(x,eyeY-radius,radius+1,3,tiltEye,2,ink);
    for(int k=0;k<6;k++)a.oval(x+d*(radius+k),eyeY-radius+2-k,2,1,ink);
   }
-  if(eye!=11&&eye!=12&&eye!=36&&eye!=2)a.oval(x-2,eyeY-2,2,2,0xffffff);
   int feature=(face>>6)&15;
   if(feature==5||feature==6)for(int k=0;k<3;k++)
    a.oval(x+d*(4+k*4),eyeY+13+(k==1?3:0),1,2,Canvas::lit(base,-97));
