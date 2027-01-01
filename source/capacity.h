@@ -35,7 +35,8 @@ static Capacity capacity(){
 #endif
  return c;
 }
-static string spaceSize(uint64_t n){
+static string spaceSize(uint64_t n,bool upper=false){
+ if(upper)n+=104857;
  return std::to_string(n/1048576)+"."+std::to_string((n%1048576)*10/1048576)+" MiB";
 }
 struct Budget {
@@ -56,13 +57,13 @@ struct Budget {
  }
  string report(const Capacity& c)const{
   if(!c.haveFat)die("SD/USB free space unavailable. Check the volume and retry.");
-  if(c.fat<fat)die("SD/USB needs "+spaceSize(fat)+", free "+spaceSize(c.fat)+". Free space and retry.");
-  string s="SD/USB: "+spaceSize(fat)+" required / "+spaceSize(c.fat)+" free";
+  if(c.fat<fat)die("SD/USB needs "+spaceSize(fat,true)+", free "+spaceSize(c.fat)+". Free space and retry.");
+  string s="SD/USB: "+spaceSize(fat,true)+" required / "+spaceSize(c.fat)+" free";
   if(nand){
    if(!c.haveNand)die("NAND space unknown. Restore blocked.");
-   if(c.nand<nand)die("NAND needs "+spaceSize(nand)+", free "+spaceSize(c.nand)+". Restore blocked.");
+   if(c.nand<nand)die("NAND needs "+spaceSize(nand,true)+", free "+spaceSize(c.nand)+". Restore blocked.");
    if(c.nodes<nodes)die("Not enough free NAND file entries. Restore blocked.");
-   s+="\nNAND: "+spaceSize(nand)+" required / "+spaceSize(c.nand)+" free";
+   s+="\nNAND: "+spaceSize(nand,true)+" required / "+spaceSize(c.nand)+" free";
   }
   return s;
  }

@@ -19,7 +19,7 @@ int main(){
  vector<u8> db(DB_SIZE),live=db;auto a=miiRecord(db,0);a[24]=1;
  assert(identityStatus(db,0,&live)=="New Mii");live=db;
  assert(identityStatus(db,0,&live)=="Same Mii");miiRecord(live,0)[3]=5;
- assert(identityStatus(db,0,&live)=="Edited locally");
+ assert(identityStatus(db,0,&live)=="Different data");
  memcpy(miiRecord(db,1),a,MII_BYTES);assert(identityStatus(db,0,nullptr)=="Duplicate ID");
  miiRecord(db,1)[24]|=0x80;assert(identityStatus(db,0,nullptr)=="ID conflict");
  char tmp[]="/tmp/sbw-check-XXXXXX";assert(mkdtemp(tmp));root=tmp;
@@ -29,5 +29,9 @@ int main(){
  auto p=Preferences::decode("SBW11110");assert(p.icons&&p.lists&&p.contrast&&!p.rumble&&p.encode()=="SBW11110");
  assert(Preferences::decode("SBW1bad").encode()==Preferences{}.encode());
  ScanResult r;r.complete=true;autoVerify(r,root,{"0001000052535045"},false);assert(!r.complete&&r.warnings);
+ // A present but corrupt archive must not pass the automatic scan.
+ {FatFile corrupt(join(root,"0001000052535045.sbw"),"wb");corrupt.write("bad",3);corrupt.close();}
+ ScanResult invalid;invalid.complete=true;autoVerify(invalid,root,{"0001000052535045"},false);
+ assert(!invalid.complete&&invalid.details.find("FAIL:")!=string::npos);
  fs::remove_all(root);
 }

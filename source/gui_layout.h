@@ -155,7 +155,7 @@ inline void drawMenu(Surface& s,const string& title,const vector<string>& items,
    Rect a=row(r);s.rect(a,i==sel?panel2:panel);if(i==sel){s.rect({a.x,a.y,5,a.h},blue);s.frame(a,blue,2);}
    string name=items[i],id;auto at=name.rfind(" [");
    if(at!=string::npos&&name.back()==']'){id=name.substr(at+1);name.resize(at);}
-   int idw=id.empty()?0:std::min(200,width(id,2)+14);
+   int idw=id.empty()?0:std::min(252,width(id,2)+14);
    text(s,a.x+13,a.y+11,name,fg,2,a.w-26-idw);
    if(idw)text(s,a.x+a.w-idw,a.y+11,id,muted,2,idw-8);
   }
@@ -213,7 +213,7 @@ inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi
  return f;
 }
 enum class Badge { None, Male, Female };
-struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;string status;};
+struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;string status{};};
 inline void genderIcon(Surface& s,int x,int y,Badge badge){
  bool female=badge==Badge::Female;
  Color c=female?0xff9fcd:0x70d5ff;

@@ -1,5 +1,5 @@
 #pragma once
-// Only named backups get a second, independent scan. Rollback creation has
+// Only user-initiated backups get a second, independent scan. Rollback creation has
 // its own readback checks and must never enter a UI or start another backup.
 static void autoVerify(ScanResult& r,const string& dir,const vector<string>& games,bool miis){
  if(!r.complete)return;
@@ -14,6 +14,7 @@ static void autoVerify(ScanResult& r,const string& dir,const vector<string>& gam
   r.summary=outcomeCounts("Auto verification",1,0,0,0)+r.summary;
  }catch(const std::exception& e){
   r.complete=false;r.warnings=true;
+  if(r.summary.rfind("BACKUP",0)==0)r.summary.erase(0,r.summary.find('\n')+1);
   r.summary=outcomeCounts("Auto verification",0,1,0,0)+"BACKUP NOT VERIFIED: "+e.what()+"\n"+r.summary;
  }
 }
@@ -74,7 +75,7 @@ static string identityStatus(const vector<u8>& db,unsigned slot,const vector<u8>
  int index=match(*live,-1);
  if(index==-2)return "ID conflict";
  if(index<0)return "New Mii";
- return memcmp(miiRecord(*live,index),r,MII_BYTES)?"Edited locally":"Same Mii";
+ return memcmp(miiRecord(*live,index),r,MII_BYTES)?"Different data":"Same Mii";
 }
 // WIBN: 0xa0-byte header, 192x64 banner, then one to eight 48x48
 // RGB5A3 icon frames. Decode only frame zero, in 4x4 tile order.

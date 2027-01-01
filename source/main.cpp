@@ -579,7 +579,7 @@ static string archiveBannerName(const string& file,const string& t,vector<u8>* a
    u32 n=(u32(count[0])<<24)|(u32(count[1])<<16)|(u32(count[2])<<8)|count[3];
    pos=ftell(f.f);if(pos<0||pos>size-5||n>u32(size-5-pos))return {};
    if(rel=="banner.bin"){
-    if(art&&n>=0x72a0){art->resize(0x72a0);f.read(art->data(),art->size());return {};}
+    if(art&&n>=0x72a0){vector<u8> frame(0x72a0);f.read(frame.data(),frame.size());art->swap(frame);return {};}
     if(n<0x60)return {};
     unsigned char banner[0x60];f.read(banner,sizeof banner);
     return sbwnames::bannerName(banner,sizeof banner);
@@ -969,13 +969,15 @@ static GameRestorePlan planGameRestore(const string& file,const UidTable* uids){
 struct Difference{string title,installed,backup,status;};
 static Difference compareGame(Budget& budget,const GameRestorePlan& gp,const string& file,const string& label){
  auto& p=gp.save;
- if(!eligible(p.state))return {label,"Unavailable",spaceSize(gp.incoming.bytes),planLabel(p.state)};
+ auto cut=label.rfind(" / "+p.title+"]");
+ string compact=cut==string::npos?label:label.substr(0,cut)+"]";
+ if(!eligible(p.state))return {compact,"Unavailable",spaceSize(gp.incoming.bytes),planLabel(p.state)};
  Payload live;bool existing=p.state==SaveState::Existing;
  if(existing)measureLive(np(titlePath(p.title),"data"),live);
  bool same=existing&&nandMatchesArchive(p.title,file);
  budget.game(gp.incoming,live,listingWillAdd(gp.listing));
  auto describe=[](const Payload& d){return std::to_string((d.bytes+1023)/1024)+" KiB / "+std::to_string(d.entries)+" entries";};
- return {label,existing?describe(live):"No save data",describe(gp.incoming),same?"Identical - no replacement":existing?"Different - replace":"New save"};
+ return {compact,existing?describe(live):"No save data",describe(gp.incoming),same?"Identical - no replacement":existing?"Different - replace":"New save"};
 }
 // Called only after the selected save was verified (or found identical).
 // Reuse the exact physical Wii-tested listing transaction, without replacing
@@ -1373,8 +1375,9 @@ static ScanResult backupEverything(const std::set<string>* selected=nullptr,bool
   "Disc TMD ready: "+std::to_string(tmd)+"; skipped: "+std::to_string(tmdSkipped)+"\nEmpty-signature originals: "+std::to_string(tmdUnsigned)+"\nFailures: "+std::to_string(failed)+"\n";
  if(!error.empty())r.summary+="Stop: "+error+"\n";
  r.summary+=timer.summary()+"No NAND writes were made.\n";
+ autoVerify(r,dest,games,includeMii);
  if(!externalIoFault){try{journalLine(journal,r.summary);}catch(...){r.complete=false;r.summary="WARNING: journal not finalized.\n"+r.summary;}}
- autoVerify(r,dest,games,includeMii);logLine(r.summary);return r;
+ logLine(r.summary);return r;
 }
 static ScanResult restoreBatch(const BatchPlan& p){
  p.budget.check();
@@ -1391,7 +1394,7 @@ static ScanResult restoreBatch(const BatchPlan& p){
   }
   if(p.hasMii){
    if(quit||externalIoFault)die("Restore interrupted");
-   note("BEGIN Mii database");mii="started; result not verified";uiStage("Restoring Mii database");
+   miiBudget().check();note("BEGIN Mii database");mii="started; result not verified";uiStage("Restoring Mii database");
    bool changed=restoreMii(join(p.source,"RFL_DB.dat"),p.miiPlan.mode,&p.miiPlan);
    if(p.miiPlan.mode!=MiiMode::Replace){mii=changed?"merged and verified":"no missing Miis; destination unchanged";mii+=" (added "+std::to_string(p.miiPlan.added)+", conflicts kept "+std::to_string(p.miiPlan.conflicts)+")";note(miiPlanSummary(p.miiPlan));if(!p.miiPlan.details.empty())note(p.miiPlan.details);}
    else mii=changed?"restored and verified":"already identical";
@@ -1409,6 +1412,10 @@ static ScanResult restoreBatch(const BatchPlan& p){
    UidTable uids;bool readable=false;try{uids=loadUidTable();readable=true;}catch(const std::exception& e){logLine(e.what());}
    auto gp=planGameRestore(file,readable?&uids:nullptr);auto plan=gp.save;
    if(plan.title!=t||plan.state!=item.state||gp.listing!=item.listing||plan.archiveCrc!=item.archiveCrc)die("Title state changed since preflight: "+t);
+   Budget next;next.restore();
+   Payload before;
+   if(plan.state==SaveState::Existing)measureLive(np(titlePath(t),"data"),before);
+   next.game(gp.incoming,before,listingWillAdd(gp.listing));next.check();
    note("BEGIN "+t+": "+planLabel(plan.state));
    if(plan.state==SaveState::MissingData||plan.state==SaveState::MissingTitle){createMissingSave(file,&plan);++created;activeSave=false;note("CREATED AND VERIFIED "+t);}
    else if(restoreTitle(file,&plan)){++restored;activeSave=false;note("RESTORED AND VERIFIED "+t);}
@@ -1546,7 +1553,7 @@ static void waitScanResult(const string& title,const ScanResult& result,const st
    gui.frame([&](sbwgui::Surface& sf){
     if(showingDetails)sbwgui::drawPage(sf,title,"Detailed report",detail,page,sbwgui::DETAIL_ROWS,ready?"A: Summary   D-pad: Pages   B: Menu":"Release all buttons...");
     else{
-     string message=!result.complete?"Review details before retrying.":!reportSaved?"Report not saved; view details.":result.warnings?"Review skipped or failed items in details.":"Full report saved to SD/USB.";
+     string message=result.summary.find("SPACE BLOCKED:")!=string::npos?"Insufficient or unknown space. A: Details":!result.complete?"Review details before retrying.":!reportSaved?"Report not saved; view details.":result.warnings?"Review skipped or failed items in details.":"Full report saved to SD/USB.";
      sbwgui::drawResults(sf,title,groups[group],group,groups.size(),result.complete,result.warnings||!reportSaved,ready,message);
     }
    });

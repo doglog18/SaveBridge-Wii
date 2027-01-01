@@ -6,7 +6,20 @@ SaveBridge Wii backs up and restores supported game saves and the Mii database. 
 
 > **Beta — real NAND writes.** Make a verified, full NAND backup of the destination Wii and establish a working recovery method before restoring anything. SaveBridge snapshots are not full NAND backups. Keep the original snapshot somewhere separate. Never interrupt power or remove storage during a restore.
 
-[Download v0.4.5 Beta](https://github.com/doglog18/SaveBridge-Wii/releases/tag/v0.4.5-beta) · [Mii previews and gender icons](#mii-previews-and-gender-icons) · [Changelog](CHANGELOG.md)
+## v0.4.6 Beta • Test build
+
+- **Backups** run a second scan after writing. Review the automatic verification result and open the detailed report for individual archives, Mii checksums and sidecars. Missing optional metadata can still produce warnings.
+- **Manage Backups → Browse snapshots → Name this backup** saves a preset or a custom label up to 18 characters in `sbw-name.txt`. The numbered folder stays in place. Use left/right to move and up/down to change a letter.
+- **Restore** compares installed and archived saves side by side. Matching sizes alone do not determine equality. Review every page before the separate NAND confirmation.
+- **Game artwork** uses local covers first, falling back to the first native save icon from `banner.bin`. Switch the priority in Settings. Missing or invalid artwork does not prevent selection.
+- **Mii Manager** shows the highlighted Mii’s identity status. Press A while browsing for a larger portrait, slot and Create ID. A duplicate or conflicting ID requires review. No automatic deletion occurs.
+- **Tools & Diagnostics → Settings** remembers artwork priority, grid or list, theme and remote vibration on the selected device in `savebridge/sbw-ui.cfg`.
+
+### Storage checks
+
+Backup and restore paths check free space on the selected SD or USB volume. Restore planning also checks NAND clusters and file entries, staging, rollback copies and a safety margin. The estimates are conservative and can reject a batch that might fit. Split a large selection or free space and rerun preflight. Unknown capacity blocks the affected operation. Changes after the check, filesystem limits, device errors and power loss can still interrupt a write. Keep a verified full NAND backup and a recovery method. Physical Wii testing of this version is pending.
+
+[Previous release · v0.4.5 Beta](https://github.com/doglog18/SaveBridge-Wii/releases/tag/v0.4.5-beta) · [Mii previews and gender icons](#mii-previews-and-gender-icons) · [Changelog](CHANGELOG.md)
 
 **Moving saves linked to Miis?** Choose **Match backup slots** to preserve backup positions while keeping all local Miis. To repair an earlier merge, choose **Mii Manager → Restore all Miis → select the original backup → Match backup slots**. Review any moves first. A local game may rely on the current slot of a Mii.
 
@@ -244,7 +257,7 @@ The result is `apps/savebridge_wii/boot.dol`. Optional recovery utilities can be
 
 ### Host tests
 
-On Linux or WSL with Python 3, a C++17 compiler, pkg-config and libpng-dev (15 public synthetic suites, including portrait, backup manager and cover tests):
+On Linux or WSL with Python 3, a C++17 compiler, pkg-config and libpng-dev (16 public synthetic suites, including portrait, backup manager and cover tests):
 
 ```sh
 bash tests/run_host_tests.sh
@@ -257,7 +270,7 @@ Tests use a mocked ISFS implementation and synthetic fixture data. Never attempt
 - Experimental public pre-release. It is not a complete NAND migration utility, title installer, GameCube save manager, or system menu repair tool.
 - Only supported title categories and destination states are eligible.
 - The restore batch is not a single atomic operation: earlier verified restores remain after a later failure.
-- A valid preflight does not guarantee enough free NAND/USB space or power-loss recovery.
+- Free-space checks cannot reserve storage or guarantee recovery after power loss.
 - Keep original data, rollback copies and recovery folders intact.
 - Report bugs via GitHub Issues. Share version, Wii model/region, IOS, operation, exact error and redacted logs; never upload actual Miis, saves, NAND dumps, keys, tickets, or TMD files publicly.
 
