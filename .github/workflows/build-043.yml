@@ -1,7 +1,7 @@
-name: Wii 0.4.5 beta build
+name: Wii 0.4.6 beta build
 on:
   push:
-    branches: [feature/mii-previews-045-beta]
+    branches: [feature/safer-backups-046-beta]
 permissions:
   contents: read
 jobs:
@@ -13,12 +13,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: make -j2 && sha256sum apps/savebridge_wii/boot.dol
+      - run: make -j2 && sha256sum apps/savebridge_wii/boot.dol | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: SaveBridge-Wii-v0.4.5-beta
+          name: SaveBridge-Wii-v0.4.6-beta
           path: |
             apps/savebridge_wii/
+            SHA256SUMS
             LICENSE*
             *.md
           if-no-files-found: error

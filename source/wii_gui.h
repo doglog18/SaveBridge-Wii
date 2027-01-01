@@ -88,7 +88,9 @@ public:
  int x()const{return pointing()?px:-1;}int y()const{return pointing()?py:-1;}
  void useButtons(){pointerActive=false;}
  void remote(bool v){remoteKey=v;}
+ bool rumbleEnabled=true;
  void feedback(){
+  if(!rumbleEnabled)return;
   if(!enabled||!remoteKey)return;
   WPAD_Rumble(WPAD_CHAN_0,1);VIDEO_WaitVSync();VIDEO_WaitVSync();WPAD_Rumble(WPAD_CHAN_0,0);
  }

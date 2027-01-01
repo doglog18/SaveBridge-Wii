@@ -1,0 +1,33 @@
+#define HOST_TEST
+#include "../source/main.cpp"
+#include <cassert>
+template<class F>void blocked(F f){bool caught=false;try{f();}catch(const std::exception&){caught=true;}assert(caught);}
+int main(){
+ Payload d;d.file(1);d.file(16385);assert(d.clusters==3);
+ Budget b;b.restore();b.mii();b.game(d,d,true);
+ Capacity c{b.fat,b.nand,b.nodes,true,true};b.report(c);
+ auto test=c;test.fat--;blocked([&]{b.report(test);});
+ test=c;test.nand--;blocked([&]{b.report(test);});
+ test=c;test.nodes--;blocked([&]{b.report(test);});
+ test=c;test.haveNand=false;blocked([&]{b.report(test);});
+ test=c;test.haveFat=false;blocked([&]{b.report(test);});
+ vector<u8> raw(iconEnd);memcpy(raw.data(),"WIBN",4);
+ raw[iconOffset]=0xfc;raw[iconOffset+32]=0x83;raw[iconOffset+33]=0xe0;
+ auto icon=decodeIcon(raw.data(),raw.size());assert(icon[0]==0xff0000&&icon[4]==0x00ff00);
+ assert(decodeIcon(raw.data(),raw.size()-1).empty());
+ raw[0]=0;assert(decodeIcon(raw.data(),raw.size()).empty());
+ vector<u8> db(DB_SIZE),live=db;auto a=miiRecord(db,0);a[24]=1;
+ assert(identityStatus(db,0,&live)=="New Mii");live=db;
+ assert(identityStatus(db,0,&live)=="Same Mii");miiRecord(live,0)[3]=5;
+ assert(identityStatus(db,0,&live)=="Edited locally");
+ memcpy(miiRecord(db,1),a,MII_BYTES);assert(identityStatus(db,0,nullptr)=="Duplicate ID");
+ miiRecord(db,1)[24]|=0x80;assert(identityStatus(db,0,nullptr)=="ID conflict");
+ char tmp[]="/tmp/sbw-check-XXXXXX";assert(mkdtemp(tmp));root=tmp;
+ auto path=join(root,"sbw-name.txt");saveText(path,"WII SPORTS");assert(snapshotName(root)=="WII SPORTS");
+ saveText(path,"FAMILY");assert(snapshotName(root)=="FAMILY");
+ saveText(path,"../BAD");assert(snapshotName(root).empty());
+ auto p=Preferences::decode("SBW11110");assert(p.icons&&p.lists&&p.contrast&&!p.rumble&&p.encode()=="SBW11110");
+ assert(Preferences::decode("SBW1bad").encode()==Preferences{}.encode());
+ ScanResult r;r.complete=true;autoVerify(r,root,{"0001000052535045"},false);assert(!r.complete&&r.warnings);
+ fs::remove_all(root);
+}

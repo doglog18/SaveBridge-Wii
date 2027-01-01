@@ -131,7 +131,7 @@ static ScanResult verifySnapshot(const string& dir){
   c.notRun--;done++;r.details+=detail+"\n";uiCounts(good,bad,skip);
  }
  r.complete=done==tasks.size()&&!quit&&!externalIoFault;
- r.warnings=bad||skip||coreOnly;
+ r.integrityFailed=bad!=0;r.warnings=bad||skip||coreOnly;
  r.summary=string(r.complete?"INTEGRITY SCAN COMPLETE":"INTEGRITY SCAN STOPPED")+"\nSnapshot: "+dir+"\n";
  const char* labels[]={"Game archives","Mii database","Ownership metadata","Disc metadata","Incomplete files"};
  for(unsigned i=0;i<counts.size();i++){auto& c=counts[i];if(c.good+c.bad+c.skip+c.notRun)r.summary+=outcomeCounts(labels[i],c.good,c.bad,c.skip,c.notRun);}

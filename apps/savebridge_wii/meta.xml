@@ -2,9 +2,9 @@
 <app version="1">
   <name>SaveBridge Wii</name>
   <coder>OpenAI</coder>
-  <version>0.4.5-beta</version>
+  <version>0.4.6-beta</version>
   <release_date>20261231000000</release_date>
   <short_description>Manage, verify and restore Miis &amp; game saves</short_description>
-  <long_description>Graphical dashboard with Wii Remote navigation, default eight-game cover grid and optional local PNG artwork, backup dates and sizes, free space, standalone integrity checks, selected game backup/restore, automatic offline Mii portraits, selected Mii merge and rollback management. Existing archive format unchanged. Experimental real NAND writes: verified full destination NAND backup and working recovery required before restoring.</long_description>
+  <long_description>Automatic backup verification, named snapshots, storage checks, restore comparisons, native save icons, Mii identity checks and persistent settings. Graphical dashboard with Wii Remote navigation, default eight-game cover grid and optional local PNG artwork, backup dates and sizes, free space, standalone integrity checks, selected game backup/restore, automatic offline Mii portraits, selected Mii merge and rollback management. Existing archive format unchanged. Experimental real NAND writes: verified full destination NAND backup and working recovery required before restoring.</long_description>
   <ahb_access/>
 </app>

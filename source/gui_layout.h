@@ -14,7 +14,7 @@ namespace sbwgui {
 using std::string;using std::vector;
 constexpr int W=640,H=480,LIST_ROWS=7,DETAIL_ROWS=12;
 using Color=uint32_t;
-constexpr Color bg=0x101b2e,panel=0x1c2c43,panel2=0x253a55,fg=0xf1f6fd,muted=0xb4c7dc,
+inline Color bg=0x101b2e,panel=0x1c2c43,panel2=0x253a55,fg=0xf1f6fd,muted=0xb4c7dc,
  blue=0x60b9ff,green=0x79e4b2,amber=0xffcc73,red=0xff9292,white=0xffffff;
 struct Rect{int x,y,w,h;bool contains(int px,int py)const{return px>=x&&py>=y&&px<x+w&&py<y+h;}};
 inline Rect tile(int i){return {32+(i%2)*294,108+(i/2)*76,282,66};}
@@ -213,7 +213,7 @@ inline CoverFocus moveCoverFocus(CoverFocus f,int count,int dx,int dy,bool multi
  return f;
 }
 enum class Badge { None, Male, Female };
-struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;};
+struct CoverCard{string name,id;bool checked=false;int w=0,h=0;vector<uint32_t> rgb;Badge badge=Badge::None;string status;};
 inline void genderIcon(Surface& s,int x,int y,Badge badge){
  bool female=badge==Badge::Female;
  Color c=female?0xff9fcd:0x70d5ff;
@@ -233,7 +233,8 @@ inline void drawCoverGrid(Surface& s,const string& title,const vector<CoverCard>
  int page=first/COVER_PER_PAGE,n=pages(total,COVER_PER_PAGE),focused=selected-first;
  string sub="Page "+std::to_string(page+1)+"/"+std::to_string(n)+" | ";
  if(focused>=0&&focused<(int)cards.size())sub+=cards[focused].name+" ["+cards[focused].id+"]";
- else sub+=multi?"Choose games":"Choose a game";
+ if(focused>=0&&focused<(int)cards.size()&&!cards[focused].status.empty())sub+=" | "+cards[focused].status;
+ else if(focused<0||focused>=(int)cards.size())sub+=multi?"Choose games":"Choose a game";
  base(s,title,sub);
  for(int i=0;i<(int)cards.size()&&i<COVER_PER_PAGE;i++){
   auto r=coverTile(i);auto& c=cards[i];s.rect(r,c.checked?0x203b36:panel);
