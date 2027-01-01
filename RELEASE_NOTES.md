@@ -4,7 +4,7 @@ Browse installed and backed-up Miis by face, then choose individual Miis to merg
 
 | Installed Miis | Backed-up Miis |
 | --- | --- |
-| ![Eight installed Miis with slot numbers and gender icons](docs/screenshots/mii-installed.jpg) | ![Last page of a 39-Mii backup showing slots 33 through 39](docs/screenshots/mii-backup.jpg) |
+| ![Installed Miis on page 1 of 5, showing slots 1–5 and 7–9](docs/screenshots/mii-installed.png) | ![Backed-up Miis on page 1 of 5, showing the same eight Miis in their original slots](docs/screenshots/mii-backup.png) |
 
 ### Find the right Mii
 

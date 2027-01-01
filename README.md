@@ -162,7 +162,7 @@ Open **Mii Manager → View installed Miis** to browse the current console or Do
 
 | Installed Miis | Backed-up Miis |
 | --- | --- |
-| ![Eight installed Miis with slot numbers and gender icons](docs/screenshots/mii-installed.jpg) | ![Last page of a 39-Mii backup showing slots 33 through 39](docs/screenshots/mii-backup.jpg) |
+| ![Installed Miis on page 1 of 5, showing slots 1–5 and 7–9](docs/screenshots/mii-installed.png) | ![Backed-up Miis on page 1 of 5, showing the same eight Miis in their original slots](docs/screenshots/mii-backup.png) |
 
 Each card shows a name, the original database slot and a blue ♂ or pink ♀ from the saved gender flag. SaveBridge draws the 2D portraits offline from each record. No artwork folder or internet connection is required. Hair, facial features and glasses are approximations, so check the slot and ID when two Miis look alike.
 
