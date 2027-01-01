@@ -1,0 +1,45 @@
+name: Publish verified SaveBridge Wii v0.4.5 Beta
+on:
+  push:
+    branches: [release/publish-v0.4.5-beta]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TARGET: d0fcc88da197e7fd010ee29ce10a146655d7fde1
+      REPO: doglog18/SaveBridge-Wii
+      ZIP: SaveBridge-Wii-v0.4.5-beta.zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d0fcc88da197e7fd010ee29ce10a146655d7fde1
+          persist-credentials: false
+      - name: Check the original artifact and package the tested executable with current documentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          test "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" = "$TARGET"
+          gh api "repos/$REPO/actions/artifacts/18368336077/zip" > "$RUNNER_TEMP/build.zip"
+          echo "c75afdfe53a7df002e419b2baf8a45b0b8edc9b18823ab3d416346183e47afde  $RUNNER_TEMP/build.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/build.zip" apps/savebridge_wii/boot.dol > apps/savebridge_wii/boot.dol
+          echo "1dbada7e1a3624fbd000ea751abad03177570caf9fa6547ecb91bc14c7f80b70  apps/savebridge_wii/boot.dol" | sha256sum -c -
+          for name in icon.png meta.xml; do
+            unzip -p "$RUNNER_TEMP/build.zip" "apps/savebridge_wii/$name" | cmp - "apps/savebridge_wii/$name"
+          done
+          zip -q "$ZIP" apps/savebridge_wii/{boot.dol,icon.png,meta.xml} LICENSE* *.md docs/screenshots/*.jpg
+          unzip -tq "$ZIP"
+          sha256sum "$ZIP"
+          sed -e '1,2d' -e "s|(docs/screenshots/|(https://raw.githubusercontent.com/$REPO/$TARGET/docs/screenshots/|g" -e "s|(README.md#|(https://github.com/$REPO/blob/$TARGET/README.md#|g" RELEASE_NOTES.md > "$RUNNER_TEMP/body.md"
+          test "$(grep -o 'raw.githubusercontent.com' "$RUNNER_TEMP/body.md" | wc -l)" -eq 3
+          printf '\nHomebrew ZIP SHA-256 `%s`\n' "$(sha256sum "$ZIP" | cut -d' ' -f1)" >> "$RUNNER_TEMP/body.md"
+      - name: Publish the beta at the verified main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.5-beta "$ZIP" --repo "$REPO" --target "$TARGET" --prerelease --title "SaveBridge Wii v0.4.5 Beta for Wii and Dolphin Emulator — Mii Previews and Gender Icons" --notes-file "$RUNNER_TEMP/body.md"
