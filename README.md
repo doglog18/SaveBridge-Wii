@@ -10,9 +10,9 @@ SaveBridge Wii backs up and restores supported game saves and the Mii database. 
 
 **Moving saves linked to Miis?** Choose **Match backup slots** to preserve backup positions while keeping all local Miis. To repair an earlier merge, choose **Mii Manager → Restore all Miis → select the original backup → Match backup slots**. Review any moves first. A local game may rely on the current slot of a Mii.
 
-![SaveBridge Wii dashboard with SD status, free space and eight menu tiles](docs/screenshots/home.jpg)
+![SaveBridge Wii v0.4.5 Beta dashboard with SD status, free space and eight menu tiles](docs/screenshots/home.jpg)
 
-*The portrait grids show v0.4.5 Beta. Earlier screens show v0.4.4 Beta. All screenshots were captured in isolated Dolphin profiles. Select any image to enlarge it.*
+*All screenshots show SaveBridge Wii v0.4.5 Beta running in isolated Dolphin profiles. Select any image to enlarge it.*
 
 ## Back up, clone or migrate your Wii saves
 
@@ -110,11 +110,11 @@ Final result cards stay on screen. Use Left/Right to switch outcome groups (game
 - **Manage Backups → Rollback Manager**: browse numbered rollback snapshots, verify them, and explicitly restore one existing initialized game or the full Mii database. This creates another verified rollback backup before replacement. A Mii rollback requires the original full-file CRC report. This is not a full NAND undo, title installer or listing reversal; it does not remove newly created titles or restore missing content. A verified full NAND backup and recovery method are required before confirming. Never use ordinary rollback if a NAND staging/recovery path is active.
 - **Manage Backups → Storage information**: selected storage capacity, free and used space, when the mounted filesystem exposes those values. The dashboard also shows the free-space summary and usage bar.
 
-Open **Manage Backups → Browse snapshots** and choose the numbered backup you want to check. In this example, Backup 0004 contains two games and 40 Miis.
+Open **Manage Backups → Browse snapshots** and choose the numbered backup you want to check. In this example, Backup 0006 contains two games and 40 Miis.
 
 | Browse snapshots | Choose a source |
 | --- | --- |
-| ![Manage Backups menu with rollback and storage options](docs/screenshots/manage.jpg) | ![Backup 0004 listed first, above older backups, imports and rollbacks](docs/screenshots/snapshots.jpg) |
+| ![Manage Backups menu with rollback and storage options](docs/screenshots/manage.jpg) | ![Backup 0006 listed first, above five older backups and the import folder](docs/screenshots/snapshots.jpg) |
 
 | Run Verify backup | Review each result group |
 | --- | --- |
