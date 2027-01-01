@@ -1,5 +1,6 @@
 #include "../source/gui_layout.h"
 #include <cassert>
+#include <set>
 #include <fstream>
 #include <iostream>
 using namespace sbwgui;
@@ -14,6 +15,16 @@ static void dump(const std::string& path,const std::vector<uint32_t>& fb,int w,i
  }
 }
 int main(int argc,char** argv){
+ assert(hit(true,9,0,480,36)==8);
+ assert(moveSelection(0,9,true,0,-1)==8&&moveSelection(8,9,true,0,1)==1);
+ assert(moveSelection(6,9,true,0,1)==6);
+ struct Item{unsigned id;};
+ vector<Item> records;for(unsigned i=0;i<39;i++)records.push_back({i*2});
+ std::set<unsigned> picks{0,20};
+ togglePage(records,0,picks);assert(picks.size()==9&&picks.count(20));
+ togglePage(records,32,picks);assert(picks.size()==16&&picks.count(76));
+ togglePage(records,0,picks);assert(picks.size()==8&&picks.count(76)&&!picks.count(0));
+ togglePage(records,32,picks);assert(picks.size()==1&&picks.count(20));
  assert(tile(0).contains(32,108)&&!tile(0).contains(314,108));
  for(int i=0;i<8;i++){auto r=tile(i);assert(hit(true,8,0,r.x+5,r.y+5)==i);}
  assert(hit(true,7,0,630,400)==-1);
@@ -38,22 +49,22 @@ int main(int argc,char** argv){
  assert(coverPageSelection(6,17,1)==14&&coverPageSelection(14,17,1)==16);
  assert(coverPageSelection(16,17,-1)==8&&coverPageSelection(0,17,-1)==0);
  auto focus=moveCoverFocus({1,-1},17,0,1,true,true);assert(focus.selected==5&&focus.control==-1);
- focus=moveCoverFocus(focus,17,0,1,true,true);assert(focus.control==ToggleAll); // second column reaches Select all
+ focus=moveCoverFocus(focus,17,0,1,true,true);assert(focus.control==TogglePage); // second column reaches Select page
  focus=moveCoverFocus(focus,17,1,0,true,true);assert(focus.control==ContinueSelection); // Continue
  focus=moveCoverFocus(focus,17,0,-1,true,true);assert(focus.selected==5&&focus.control==-1);
- focus=moveCoverFocus({6,-1},8,0,1,true,false);assert(focus.control==ToggleAll); // no selection, Continue disabled
+ focus=moveCoverFocus({6,-1},8,0,1,true,false);assert(focus.control==TogglePage); // no selection, Continue disabled
  focus=moveCoverFocus({9,-1},10,0,1,false,false);assert(focus.control==1); // partial page, List reachable
  focus=moveCoverFocus({3,-1},8,1,0,false,false);assert(focus.selected==3); // no row wrap
  assert(coverControlHit(8,0,coverPrev.x+2,coverPrev.y+2,true,true)==-1);
- auto all=selectionControls[ToggleAll],done=selectionControls[ContinueSelection];
+ auto all=selectionControls[TogglePage],done=selectionControls[ContinueSelection];
  assert(coverControlHit(8,0,done.x+2,done.y+2,true,false)==-1);
- assert(coverControlHit(39,4,all.x+2,all.y+2,true,false)==ToggleAll);
+ assert(coverControlHit(39,4,all.x+2,all.y+2,true,false)==TogglePage);
  assert(coverControlHit(39,4,done.x+2,done.y+2,true,true)==ContinueSelection);
- assert(!coverControlEnabled(ToggleAll,0,8,false,false));
- assert(width("Select all",2)<=all.w-12&&width("Clear all",2)<=all.w-12);
+ assert(!coverControlEnabled(TogglePage,0,8,false,false));
+ assert(width("Select page",2)<=all.w-12&&width("Clear page",2)<=all.w-12);
  assert(moveCoverFocus({0,-1},1,0,1,true,false).control==ListView);
- assert(moveCoverFocus({0,ListView},1,1,0,true,false).control==ToggleAll);
- assert(moveCoverFocus({0,ToggleAll},1,1,0,true,false).control==ToggleAll);
+ assert(moveCoverFocus({0,ListView},1,1,0,true,false).control==TogglePage);
+ assert(moveCoverFocus({0,TogglePage},1,1,0,true,false).control==TogglePage);
  assert(coverControlHit(9,0,coverNext.x+2,coverNext.y+2,false,false)==NextPage);
  assert(pages(0)==1&&pages(15)==3&&percent(16,25)==64&&percent(100,25)==100&&percent(1,0)==0);
  auto counts=parseCounts("BACKUP COMPLETE\nGame archives results:\n  Successful: 12  |  Failed: 3\n  Skipped: 4  |  Not attempted: 5\nMii database results:\n  Successful: 1  |  Failed: 0\n  Skipped: 0  |  Not attempted: 0\n");

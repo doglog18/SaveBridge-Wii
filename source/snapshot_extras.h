@@ -42,11 +42,14 @@ static void saveText(const string& path,const string& value){
  if(present&&remove(old.c_str()))die("Old settings retained at "+old);
 }
 struct Preferences{
- bool icons=false,lists=false,rumble=true;
- string encode()const{return string("SBW2")+(icons?'1':'0')+(lists?'1':'0')+(rumble?'1':'0');}
+ bool icons=false,lists=false,rumble=true,animations=true;
+ unsigned aspect=0; // system, 4:3, 16:9
+ string encode()const{return string("SBW3")+(icons?'1':'0')+(lists?'1':'0')+(rumble?'1':'0')+(animations?'1':'0')+char('0'+aspect);}
  static Preferences decode(const string& s){
-  if(s.size()!=7||s.substr(0,4)!="SBW2"||s.find_first_not_of("01",4)!=string::npos)return {};
-  return {s[4]=='1',s[5]=='1',s[6]=='1'};
+  if(s.size()==7&&s.substr(0,4)=="SBW2"&&s.find_first_not_of("01",4)==string::npos)
+   return {s[4]=='1',s[5]=='1',s[6]=='1'};
+  if(s.size()!=9||s.substr(0,4)!="SBW3"||s.substr(4,4).find_first_not_of("01")!=string::npos||s[8]<'0'||s[8]>'2')return {};
+  return {s[4]=='1',s[5]=='1',s[6]=='1',s[7]=='1',unsigned(s[8]-'0')};
  }
 };
 static Preferences prefs;

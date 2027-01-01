@@ -1,6 +1,7 @@
 #pragma once
 static void applyPreferences(Preferences p){
- prefs=p;gui.rumbleEnabled=p.rumble;
+ prefs=p;gui.rumbleEnabled=p.rumble;gui.animations=p.animations;
+ sbwgui::wide=p.aspect==2||(p.aspect==0&&CONF_GetAspectRatio()==CONF_ASPECT_16_9);
 }
 static void settingsMenu(const string& device){
  int pos=0;
@@ -9,13 +10,17 @@ static void settingsMenu(const string& device){
    string("Game artwork  [")+(prefs.icons?"Save icons]":"Covers]"),
    string("Default view  [")+(prefs.lists?"List]":"Grid]"),
    string("Remote vibration  [")+(prefs.rumble?"On]":"Off]"),
+   string("Animations  [")+(prefs.animations?"On]":"Off]"),
+   string("Screen format  [")+(prefs.aspect==2?"16:9]":prefs.aspect==1?"4:3]":"System]"),
    "Reset preferences","Back"},"A: Change and save to "+device+"   B: Back",pos);
-  if(pos<0||pos==4)return;
+  if(pos<0||pos==6)return;
   auto p=prefs;
   if(pos==0)p.icons=!p.icons;
   if(pos==1)p.lists=!p.lists;
   if(pos==2)p.rumble=!p.rumble;
-  if(pos==3)p={};
+  if(pos==3)p.animations=!p.animations;
+  if(pos==4)p.aspect=(p.aspect+1)%3;
+  if(pos==5)p={};
   prepareOutput(device);saveText(join(root,"sbw-ui.cfg"),p.encode());applyPreferences(p);
  }
 }

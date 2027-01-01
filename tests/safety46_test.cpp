@@ -35,7 +35,10 @@ int main(){
  auto file=join(base,"0001/"+id+".sbw");saveText(file,"bad");saveText(join(base,"0002/"+id+".sbw.part"),"partial");
  assert(BackupIndex{}.latest(id)==file);blocked([&]{backupState(BackupIndex{},id);});
  auto path=join(root,"sbw-ui.cfg");saveText(path,Preferences{}.encode());saveText(path,"SBW2110");
- auto p=Preferences::decode(smallText(path));assert(p.icons&&p.lists&&!p.rumble&&p.encode()=="SBW2110");
+ auto p=Preferences::decode(smallText(path));assert(p.icons&&p.lists&&!p.rumble&&p.animations&&p.aspect==0&&p.encode()=="SBW311010");
+ p.animations=false;p.aspect=2;
+ auto restored=Preferences::decode(p.encode());assert(!restored.animations&&restored.aspect==2&&restored.icons&&restored.lists&&!restored.rumble);
+ assert(Preferences::decode("SBW311013").encode()==Preferences{}.encode());
  assert(Preferences::decode("SBW1bad").encode()==Preferences{}.encode());
  ScanResult r;r.complete=true;autoVerify(r,root,{"0001000052535045"},false);assert(!r.complete&&r.warnings);
  // A present but corrupt archive must not pass the automatic scan.

@@ -1618,12 +1618,13 @@ static string dashboardSpace;static int dashboardUsage=-1;
 static int menu(const string& h,const vector<string>& items,const string& sub="",int initial=0){
  if(items.empty())die("No entries found");
  if(gui.active()){
-  const bool dashboard=h=="Main menu"&&(items.size()==7||items.size()==8);
+  const bool dashboard=h=="Main menu"&&(items.size()>=7&&items.size()<=9);
   int sel=std::clamp(initial,0,int(items.size())-1);
+  int previous=-1;
   // Don't carry pointer selection across menus until fresh IR movement.
   gui.useButtons();
   for(;;){
-   gui.frame([&](sbwgui::Surface& sf){sbwgui::drawMenu(sf,h,items,sub,sel,dashboard,gui.x(),gui.y(),dashboardSpace,dashboardUsage);});
+   gui.animate(previous<0,sel!=previous,[&](sbwgui::Surface& sf){sbwgui::drawMenu(sf,h,items,sub,sel,dashboard,gui.x(),gui.y(),dashboardSpace,dashboardUsage);});previous=sel;
    auto k=key(true,true);
    int page=sel/sbwgui::LIST_ROWS;
    int hit=gui.pointing()?sbwgui::hit(dashboard,items.size(),page,gui.x(),gui.y()):-1;
@@ -2013,7 +2014,7 @@ template<class Item,class Id,class Factory>
 static int cardPicker(const string& title,const vector<Item>& games,int& cursor,std::set<Id>* selected,Factory makeCard){
  if(games.empty())return -1;
  sbwgui::CoverFocus focus{std::clamp(cursor,0,int(games.size())-1),-1};
- int loadedPage=-1;
+ int loadedPage=-1,prevItem=-1,prevButton=-1,prevCount=-1;
  vector<sbwgui::CoverCard> cards;gui.useButtons();
  bool multi=selected!=nullptr;
  for(;;){
@@ -2031,7 +2032,8 @@ static int cardPicker(const string& title,const vector<Item>& games,int& cursor,
   if(quit)return -1;
   if(selected)for(unsigned j=0;j<cards.size();j++)cards[j].checked=selected->count(games[first+j].id);
   unsigned picked=multi?selected->size():0;
-  gui.frame([&](sbwgui::Surface& sf){sbwgui::drawCoverGrid(sf,title,cards,first,games.size(),focus.selected,multi,picked,gui.x(),gui.y(),focus.control);});
+  bool entering=prevItem<0||prevItem/sbwgui::COVER_PER_PAGE!=page;
+  gui.animate(entering,prevItem!=focus.selected||prevButton!=focus.control||prevCount!=int(picked),[&](sbwgui::Surface& sf){sbwgui::drawCoverGrid(sf,title,cards,first,games.size(),focus.selected,multi,picked,gui.x(),gui.y(),focus.control);});prevItem=focus.selected;prevButton=focus.control;prevCount=picked;
   auto k=key(true,true);
   int hit=gui.pointing()?sbwgui::coverHit(games.size(),page,gui.x(),gui.y()):-1;
   int ctrl=gui.pointing()?sbwgui::coverControlHit(games.size(),page,gui.x(),gui.y(),multi,picked!=0):-1;
@@ -2048,9 +2050,8 @@ static int cardPicker(const string& title,const vector<Item>& games,int& cursor,
     if(!sbwgui::coverControlEnabled(focus.control,page,games.size(),multi,picked!=0))continue;
     gui.feedback();
     if(focus.control==sbwgui::ListView){cursor=focus.selected;return -2;}
-    if(focus.control==sbwgui::ToggleAll&&selected){
-     if(selected->size()==games.size())selected->clear();
-     else for(const auto& item:games)selected->insert(item.id);
+    if(focus.control==sbwgui::TogglePage&&selected){
+     sbwgui::togglePage(games,first,*selected);
      continue;
     }
     if(focus.control==sbwgui::ContinueSelection){cursor=focus.selected;return -3;}
@@ -2139,7 +2140,7 @@ static std::set<string> chooseGames(const string& title,const vector<NamedGame>&
    if(result!=-2)return {};
    grid=false;initial=cursor+3;
   }
-  vector<string> choices={"Continue ("+std::to_string(selected.size())+" selected)",selected.size()==games.size()?"Clear all":"Select all"};
+  vector<string> choices={"Continue ("+std::to_string(selected.size())+" selected)",selected.size()==games.size()?"Clear all pages":"Select all pages"};
   if(gui.active())choices.push_back("Cover grid");
   int offset=choices.size();
   for(unsigned i=0;i<games.size();i++)choices.push_back(string(selected.count(games[i].id)?"[X] ":"[ ] ")+labels[i]);
@@ -2245,7 +2246,7 @@ static std::set<unsigned> miiPicker(const vector<unsigned char>& b,const string&
    continue;
   }
   vector<string> labels;
-  if(multi)labels={"Continue ("+std::to_string(chosen.size())+" selected)",chosen.size()==items.size()?"Clear all":"Select all"};
+  if(multi)labels={"Continue ("+std::to_string(chosen.size())+" selected)",chosen.size()==items.size()?"Clear all pages":"Select all pages"};
   if(gui.active())labels.push_back("Portrait grid");
   int start=labels.size();
   for(auto& item:items){
@@ -2613,7 +2614,7 @@ int main(int argc,char** argv){
    canRestore=iosPermissionsReady&&!externalIoFault;
    try{applyPreferences(Preferences::decode(smallText(join(root,"sbw-ui.cfg"))));}catch(const std::exception&){applyPreferences({});}
    int last=0;
-   vector<string> options={"Back Up Miis & Game Saves","Restore Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit"};
+   vector<string> options={"Back Up Miis & Game Saves","Restore Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit","Settings"};
    while(!quit&&!externalIoFault){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
@@ -2641,7 +2642,7 @@ int main(int argc,char** argv){
      else if(i==3)miiMenu(dev[d]);
      else if(i==4)browseBackups(dev[d]);
      else if(i==5){string src=chooseSource();if(!src.empty())verifySource(dev[d],src);}
-     else if(i==6)advancedMenu(dev[d]);
+     else if(i==6)advancedMenu(dev[d]);else if(i==8)settingsMenu(dev[d]);
     }catch(const std::exception& e){logLine(string("ERROR: ")+e.what());header("Operation failed");progress("Task stopped: 1 error. Review details before retrying.");progress(e.what());waitReturn();}
    }
  #endif

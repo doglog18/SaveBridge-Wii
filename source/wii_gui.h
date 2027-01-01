@@ -1,5 +1,6 @@
 #pragma once
 #include <gccore.h>
+#include <ogc/conf.h>
 #include <wiiuse/wpad.h>
 #include <cmath>
 #include "gui_layout.h"
@@ -19,6 +20,18 @@ class WiiUI {
  string operationTitle,action,item,warning,units="games";
  unsigned done=0,total=0,success=0,failed=0,skipped=0;
 public:
+ bool animations=true;
+ // Redraw only on navigation, never in storage loops or confirmation handling.
+ template<class Draw>void animate(bool entering,bool changed,Draw draw){
+  if(animations&&changed&&!pointing()){
+   for(int step:{2,1}){
+    motion=step;slide=entering?step*step*2:0;
+    frame(draw);
+   }
+   motion=slide=0;
+  }
+  frame(draw);
+ }
  bool active()const{return enabled;}
  bool init(GXRModeObj* m,void* consoleBuffer){
   mode=m;console=consoleBuffer;
