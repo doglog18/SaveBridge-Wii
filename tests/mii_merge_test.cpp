@@ -85,6 +85,29 @@ int main(int argc,char** argv){
  auto aligned=planBatch(root+"/import",MiiMode::MatchSlots);
  assert(aligned.miiPlan.relocated==2);
  r=restoreBatch(aligned);assert(r.complete&&loadNandDB()==fresh.result&&loadDB(db)==roster);
+ // The selection archive has no hidden records, unselected slots or DB tail.
+ auto single=packMiis(src,{1});assert(single.size()==84);
+ auto sparse=unpackMiis(single);assert(countMiis(sparse)==1&&sparse[8000]==0&&sparse[DB_CORE+10]==0);
+ sameSlot(src,1,sparse,1);assert(unpackMiis(single,DB_CORE).size()==DB_CORE);
+ fails([&]{packMiis(src,{});});fails([&]{packMiis(src,{100});});fails([&]{packMiis(src,{99});});
+ auto pair=packMiis(src,{1,5});assert(countMiis(unpackMiis(pair))==2);
+ pair[80]=pair[5];fails([&]{unpackMiis(pair);});
+ auto broken=single;broken[22]^=1;fails([&]{unpackMiis(broken);});
+ broken.pop_back();fails([&]{unpackMiis(broken);});
+ auto folder=snapshot("backups"),file=join(folder,MII_SELECTION);
+ writeSelection(file,single);fails([&]{writeSelection(file,single);});
+ assert(snapshotInfo(folder).miis==1&&browseMiis(folder)==sparse);
+ assert(!verifySnapshot(folder).integrityFailed);
+ save(pathFor(DB),dst);assert(preflightSnapshot(folder).complete);
+ fails([&]{planBatch(folder);});fails([&]{restoreMii(file,MiiMode::Replace);});
+ std::set<unsigned> one{1};auto only=makeMiiPlan(sparse,dst,MiiMode::Merge,&one);
+ save(file,broken);assert(verifySnapshot(folder).integrityFailed);
+ fails([&]{restoreMii(file,MiiMode::Merge,&only);});assert(loadNandDB()==dst);
+ save(file,single);assert(restoreMii(file,MiiMode::Merge,&only));
+ auto actual=loadNandDB();assert(actual==only.result&&only.added==1);sameSlot(src,1,actual,1);
+ auto repeatOne=makeMiiPlan(sparse,actual,MiiMode::Merge,&one);assert(repeatOne.identical==1&&!restoreMii(file,MiiMode::Merge,&repeatOne));
+ save(join(folder,"RFL_DB.dat"),dst);fails([&]{miiInput(folder);});
+ assert(verifySnapshot(folder).integrityFailed);
  fs::remove_all(d);
  if(argc==3){
   auto first=loadDB(argv[1]),second=loadDB(argv[2]);auto p=makeMiiPlan(first,second,MiiMode::Merge);

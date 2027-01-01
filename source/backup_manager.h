@@ -36,7 +36,7 @@ static string dateLabel(time_t t){
  char buf[24];if(!strftime(buf,sizeof buf,"%Y-%m-%d %H:%M",&tm))return "Date unavailable";
  return buf;
 }
-struct SnapshotInfo{uint64_t bytes=0;unsigned games=0,partial=0,files=0;int miis=-1;time_t modified=0;bool hasMii=false;};
+struct SnapshotInfo{uint64_t bytes=0;unsigned games=0,partial=0,files=0;int miis=-1;time_t modified=0;bool hasMii=false,selection=false;};
 static SnapshotInfo snapshotInfo(const string& path){
  SnapshotInfo s;auto files=snapshotFiles(path);s.files=files.size();
  for(auto& f:files){
@@ -44,13 +44,17 @@ static SnapshotInfo snapshotInfo(const string& path){
   s.bytes+=f.size;s.modified=std::max(s.modified,f.modified);
   if(f.name.size()==20&&endsWith(f.name,".sbw")&&allowedTitle(f.name.substr(0,16)))s.games++;
   if(endsWith(f.name,".part"))s.partial++;
-  if(f.name=="RFL_DB.dat"){s.hasMii=true;try{s.miis=countMiis(loadDB(join(path,f.name)));}catch(const std::exception&){}}
+  if(f.name=="RFL_DB.dat"||f.name==MII_SELECTION){
+   s.hasMii=true;s.selection|=f.name==MII_SELECTION;
+   try{s.miis=countMiis(s.selection?readSelection(miiInput(path)):loadDB(miiInput(path)));}
+   catch(const std::exception&){s.miis=-1;}
+  }
  }
  if(externalIoFault)die("Storage I/O fault while inspecting snapshot");
  return s;
 }
 static string snapshotContents(const SnapshotInfo& s){
- return std::to_string(s.games)+" games | "+(s.hasMii?(s.miis>=0?std::to_string(s.miis)+" Miis":"Mii DB invalid"):"No Miis")+" | "+sizeLabel(s.bytes);
+ return std::to_string(s.games)+" games | "+(s.hasMii?(s.miis>=0?std::to_string(s.miis)+(s.miis==1?" Mii":" Miis")+(s.selection?" selected":""):"Mii DB invalid"):"No Miis")+" | "+sizeLabel(s.bytes);
 }
 static string snapshotDescription(const SnapshotInfo& s){
  return "Modified: "+dateLabel(s.modified)+"\n"+snapshotContents(s)+"\nFiles: "+std::to_string(s.files)+"\n"+(s.partial?"Unfinished .part files: "+std::to_string(s.partial)+"\n":"");
@@ -86,6 +90,7 @@ static ScanResult verifySnapshot(const string& dir){
  vector<Task> tasks;std::set<string> names;
  for(auto& f:all)names.insert(f.name);
  for(auto& f:all)if(endsWith(f.name,".sbw"))tasks.push_back({Game,f.name});
+ if(names.count(MII_SELECTION))tasks.push_back({Mii,MII_SELECTION});
  if(names.count("RFL_DB.dat"))tasks.push_back({Mii,"RFL_DB.dat"});
  for(auto& f:all){
   if(endsWith(f.name,".sbw.meta"))tasks.push_back({Owner,f.name});
@@ -112,7 +117,10 @@ static ScanResult verifySnapshot(const string& dir){
     u32 sum=0;auto id=readArchive(path,"",nullptr,&sum);if(id!=task.name.substr(0,16))die("Archive ID differs from filename");
     verified[task.name]=sum;
    }else if(task.kind==Mii){
-    if(!verifyMiiFile(path)){coreOnly=true;detail=" (main CRC only; no full-file report)";}
+    if(task.name==MII_SELECTION){
+     auto b=readSelection(miiInput(dir));
+     detail=" (selected records: "+std::to_string(countMiis(b))+")";
+    }else if(!verifyMiiFile(path)){coreOnly=true;detail=" (main CRC only; no full-file report)";}
    }else if(task.kind==Incomplete)die("Unfinished temporary file retained; do not restore");
    else{
     if(!names.count(task.name)){c.skip++;skip++;detail="SKIP: optional sidecar missing: "+task.name;r.details+=detail+"\n";c.notRun--;done++;uiCounts(good,bad,skip);continue;}
@@ -133,7 +141,7 @@ static ScanResult verifySnapshot(const string& dir){
  r.complete=done==tasks.size()&&!quit&&!externalIoFault;
  r.integrityFailed=bad!=0;r.warnings=bad||skip||coreOnly;
  r.summary=string(r.complete?"INTEGRITY SCAN COMPLETE":"INTEGRITY SCAN STOPPED")+"\nSnapshot: "+dir+"\n";
- const char* labels[]={"Game archives","Mii database","Ownership metadata","Disc metadata","Incomplete files"};
+ const char* labels[]={"Game archives",names.count(MII_SELECTION)?"Mii selection":"Mii database","Ownership metadata","Disc metadata","Incomplete files"};
  for(unsigned i=0;i<counts.size();i++){auto& c=counts[i];if(c.good+c.bad+c.skip+c.notRun)r.summary+=outcomeCounts(labels[i],c.good,c.bad,c.skip,c.notRun);}
  if(coreOnly)r.summary+="Mii main CRC valid; full-file checksum not available.\n";
  r.summary+="CRC/structure checks only, not signature or destination eligibility checks.\nNo NAND writes were made.\n"+timer.summary();

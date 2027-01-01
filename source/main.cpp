@@ -334,6 +334,7 @@ static string nameOf(const unsigned char* r){string s;for(int j=2;j<22;j+=2){uns
 static vector<unsigned char> loadNandDB(){NFile f(DB,ISFS_OPEN_READ);u32 size=f.size();if(size>4*1024*1024)die("Unexpected installed Mii database length");vector<unsigned char> b(size);for(size_t off=0;off<b.size();){u32 n=std::min<size_t>(CHUNK,b.size()-off);f.read(io,n);memcpy(b.data()+off,io,n);off+=n;}return b;}
 static int countMiis(const vector<unsigned char>& b){int n=0;for(int i=0;i<100;i++)if(!nameOf(&b[4+i*74]).empty())n++;return n;}
 #include "mii_merge.h"
+#include "selected_miis.h"
 #include "mii_preview.h"
 static MiiRestorePlan previewMii(const string& p,MiiMode mode){auto src=loadDB(p),live=loadNandDB();return makeMiiPlan(src,live,mode);}
 static void verifyNandDB(const string& p,const vector<unsigned char>& b){
@@ -410,7 +411,10 @@ static void prepareRestore(){
  if(!stagePassed){progress("Preparing NAND restore (automatic safety check)...");probeNand();}
 }
 static bool restoreMii(const string& p,MiiMode mode=MiiMode::Replace,const MiiRestorePlan* approved=nullptr){
- ensureStagePassed();auto source=loadDB(p);Attr a=attrs(DB);checkMiiPaths();
+ ensureStagePassed();
+ auto source=approved&&approved->selective&&mode==MiiMode::Merge&&p.substr(p.find_last_of('/')+1)==MII_SELECTION
+  ?readSelection(p,approved->original.size()):loadDB(p);
+ Attr a=attrs(DB);checkMiiPaths();
  if(approved&&(approved->mode!=mode||approved->source!=source))die("Source Mii database changed since confirmation");
  auto recovery=snapshot("rollback");string rollback=join(recovery,"RFL_DB.dat");
  if(!backupMii(rollback))die("Current database validation failed. Raw rollback saved; NAND untouched.");
@@ -1152,6 +1156,16 @@ static string saveScanReport(const ScanResult& r,const string& filename){
  }catch(const std::exception& e){return string("Report not verified: ")+e.what();}
 }
 static ScanResult preflightSnapshot(const string& src){
+ if(hasSelection(src)){
+  ScanResult r;
+  try{
+   auto live=loadNandDB();auto source=readSelection(miiInput(src),live.size());
+   auto plan=makeMiiPlan(source,live,MiiMode::Merge);
+   r.summary=outcomeCounts("Selected Mii records",plan.incoming,0,0,0)+miiBudget().check()+"\n"+miiPlanSummary(plan)+"\nUse Mii Manager > Restore selected Miis.\n";
+   r.complete=true;r.warnings=plan.conflicts!=0;
+  }catch(const std::exception& e){r.summary=string("Selected Mii preflight blocked: ")+e.what()+"\n";r.warnings=true;}
+  return r;
+ }
  Budget required;required.restore();if(exists(join(src,"RFL_DB.dat")))required.mii();
  ScanTimer timer;ScanResult result;
  string heading="Snapshot: "+src+"\n";
@@ -1255,6 +1269,7 @@ struct BatchItem {string name;SaveState state;ListingState listing;u32 archiveCr
 struct BatchPlan {Budget budget;vector<Difference> changes;string space;string source;bool hasMii=false;MiiRestorePlan miiPlan;unsigned ready=0,create=0,skip=0,listingReady=0,listingUnsigned=0,listingPreserved=0,listingSkipped=0;vector<BatchItem> items;string details;};
 
 static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace,const std::set<string>* selected=nullptr,bool includeMii=true){
+ if(includeMii&&hasSelection(src))die("Use Mii Manager > Restore selected Miis for this backup.");
  BatchPlan p;p.budget.restore();p.source=src;checkSharedGameStages();
  string db=join(src,"RFL_DB.dat");
  if(includeMii&&exists(db)){
@@ -1698,7 +1713,7 @@ static string chooseSource(const string& only=""){
   closedir(d);std::sort(slots.rbegin(),slots.rend());
   for(auto& n:slots){
    string path=join(base,n);struct stat st{};if(stat(path.c_str(),&st)||!S_ISDIR(st.st_mode))continue;
-   paths.push_back(path);labels.push_back((group=="backups"?"Backup ":"Rollback ")+n+"  "+dateLabel(st.st_mtime));
+   paths.push_back(path);labels.push_back((group=="backups"?(hasSelection(path)?"Mii selection ":"Backup "):"Rollback ")+n+"  "+dateLabel(st.st_mtime));
   }
  }
  if(paths.empty())die("No matching snapshots found");
@@ -2246,7 +2261,8 @@ static string miiLabel(const unsigned char* r,const MiiItem& item){
 static std::set<unsigned> miiPicker(const vector<unsigned char>& b,const string& title,bool multi){
  vector<MiiItem> items;
  vector<u8> live;
- bool installed=title=="Installed Miis";
+ bool backingUp=title=="Back up selected Miis";
+ bool installed=backingUp||title=="Installed Miis";
  if(!installed){try{live=loadNandDB();if(!dbProblem(live).empty())live.clear();}catch(const std::exception&){live.clear();}}
  auto status=[&](unsigned slot){
   auto s=identityStatus(b,slot,live.empty()?nullptr:&live);
@@ -2287,7 +2303,7 @@ static std::set<unsigned> miiPicker(const vector<unsigned char>& b,const string&
    if(multi)labels.push_back(string(chosen.count(item.id)?"[X] ":"[ ] ")+item.name+" | Slot "+std::to_string(item.id+1));
    else labels.push_back(miiLabel(miiRecord(b,item.id),item)+" | "+status(item.id));
   }
-  int k=menu(title,labels,multi?"Merge only | A: toggle | Continue when ready":"Physical slots | Main database CRC valid",last);
+  int k=menu(title,labels,multi?(backingUp?"A: toggle | Continue to back up":"Merge only | A: toggle | Continue when ready"):"Physical slots | Main database CRC valid",last);
   if(k<0)return {};
   last=k;
   if(gui.active()&&k==start-1){grid=true;continue;}
@@ -2315,9 +2331,27 @@ static std::set<unsigned> chooseMiiSlots(const vector<unsigned char>& b){
  if(!dbProblem(b).empty())die("Invalid Mii database");
  return miiPicker(b,"Choose individual Miis",true);
 }
+static void backupSelectedMiis(const string& device){
+ auto db=loadNandDB();auto problem=dbProblem(db);if(!problem.empty())die(problem);
+ auto slots=miiPicker(db,"Back up selected Miis",true);if(slots.empty())return;
+ auto bytes=packMiis(db,slots);
+ string names;for(unsigned i:slots)names+=nameOf(miiRecord(db,i))+" (slot "+std::to_string(i+1)+")\n";
+ string prompt="Back up "+std::to_string(slots.size())+(slots.size()==1?" Mii?":" Miis?");
+ if(!confirmBackup(prompt+"\n"+names+"Only checked Miis. Restore by merge."))return;
+ header("Back up selected Miis");prepareOutput(device);ScanResult r;
+ try{
+  Budget space;space.fat+=bytes.size()+65536;space.check();
+  if(loadNandDB()!=db)die("Installed Miis changed. Select again.");
+  auto dir=snapshot("backups");uiStage("Saving selected Miis");
+  writeSelection(join(dir,MII_SELECTION),bytes);
+  r.complete=true;r.summary=outcomeCounts("Selected Miis",slots.size(),0,0,0)+"Snapshot: "+dir+"\nMii Manager > Restore selected Miis\n"+names;
+  autoVerify(r,dir,{},false);
+ }catch(const std::exception& e){r.complete=false;r.summary=string("Selected backup stopped: ")+e.what()+"\n";}
+ waitScanResult("Selected Mii backup",r,"selected_mii_backup.txt");
+}
 static void restoreSelectedMiis(const string& device){
- ensureWritable();string src=chooseSource();if(src.empty())return;string file=join(src,"RFL_DB.dat");
- auto source=loadDB(file);auto selected=chooseMiiSlots(source);if(selected.empty())return;
+ ensureWritable();string src=chooseSource();if(src.empty())return;string file=miiInput(src);
+ auto source=file==join(src,MII_SELECTION)?readSelection(file,loadNandDB().size()):loadDB(file);auto selected=chooseMiiSlots(source);if(selected.empty())return;
  auto plan=makeMiiPlan(source,loadNandDB(),MiiMode::Merge,&selected);
  string names;for(unsigned i:selected)names+=nameOf(miiRecord(source,i))+" (slot "+std::to_string(i+1)+")\n";
  if(!confirm(miiBudget().check()+"\n"+miiPlanSummary(plan)+"\nImport only these selected Miis? Existing destination slots and IDs remain unchanged; conflicts keep destination.\n"+names+"\nSource: "+file,true))return;
@@ -2331,17 +2365,19 @@ static void restoreSelectedMiis(const string& device){
 }
 static void miiMenu(const string& device){
  while(!quit&&!externalIoFault){
-  int x=menu("Mii Manager",{"Back up Miis","Restore all Miis","Restore selected Miis","View installed Miis","View backup Miis","Back"});
-  if(x<0||x==5)return;
-  if(x==2){restoreSelectedMiis(device);continue;}
-  if(x==3)inspectMiis(loadNandDB(),"Installed Miis");
-  else if(x==4){string src=chooseSource();if(!src.empty())inspectMiis(readDBRaw(join(src,"RFL_DB.dat")));}
+  int x=menu("Mii Manager",{"Back up all Miis","Back up selected Miis","Restore all Miis","Restore selected Miis","View installed Miis","View backup Miis","Back"});
+  if(x<0||x==6)return;
+  if(x==1){backupSelectedMiis(device);continue;}
+  if(x==3){restoreSelectedMiis(device);continue;}
+  if(x==4)inspectMiis(loadNandDB(),"Installed Miis");
+  else if(x==5){string src=chooseSource();if(!src.empty())inspectMiis(browseMiis(src));}
   else if(x==0){if(confirmBackup("Back up the complete Mii database?")){header("Mii backup");prepareOutput(device);backupBudget({},true).check();string dest=snapshot("backups");ScanResult r;uiStage("Backing up Mii database");
    try{bool valid=backupMii(join(dest,"RFL_DB.dat"));r.complete=true;r.warnings=!valid;r.summary=outcomeCounts("Mii database",valid?1:0,valid?0:1,0,0)+(valid?"Database copied and validated.":"Raw copy retained; validation failed. Do not restore.");}
    catch(const std::exception& e){r.summary=outcomeCounts("Mii database",0,1,0,0)+string("STOP: ")+e.what();}
    r.summary+="\nSnapshot: "+dest+"\n";autoVerify(r,dest,{},true);waitScanResult("Mii backup results",r,"mii_backup.txt");}}
-  else if(x==1){
+  else if(x==2){
    ensureWritable();string src=chooseSource();if(src.empty())continue;string db=join(src,"RFL_DB.dat");
+   if(hasSelection(src))die("Use Restore selected Miis. Selection backups are merge only.");
    MiiMode mode;if(!chooseMiiMode(mode,false))continue;
    auto plan=previewMii(db,mode);
    string warning=mode==MiiMode::Replace?"Destination-only Miis will be replaced.":mode==MiiMode::MatchSlots?"Use backup slots for linked games. Keep local edits and all local Miis.":"Existing slots and IDs stay unchanged. ID conflicts keep the destination Mii. No Parade merge.";
@@ -2431,7 +2467,7 @@ static void browseBackups(const string& device){
   auto info=snapshotInfo(src);int k=menu("Backup snapshot",{"Browse game saves","Browse Miis","Verify backup","Snapshot details","Back"},snapshotContents(info));
   if(k<0||k==4)return;
   if(k==0)browseSnapshotGames(src);
-  else if(k==1){if(info.hasMii)inspectMiis(readDBRaw(join(src,"RFL_DB.dat")));else{header("Backup details");progress("No Mii database in this snapshot.");waitReturn();}}
+  else if(k==1){if(info.hasMii)inspectMiis(browseMiis(src));else{header("Backup details");progress("No Mii database in this snapshot.");waitReturn();}}
   else if(k==2)verifySource(device,src);
   else if(k==3){header("Backup snapshot details");progress(snapshotDescription(info));progress("Snapshot: "+src);progress("Size includes top-level snapshots and metadata; dates reflect file modification times.");progress("Preview only; Verify Backups checks integrity.");waitReturn();}
   if(quit||externalIoFault)return;

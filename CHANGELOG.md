@@ -2,6 +2,7 @@
 
 ## v0.4.6 Beta • Test build
 
+- **Mii Manager → Back up selected Miis** saves only checked local Miis in a numbered backup. Press A to select one or more portraits, choose Continue and review the names and slots. Use **Restore selected Miis** to merge the records back. Existing Miis keep their slots and edits.
 - **Backups** run a second scan after writing. Review the automatic verification result and open the detailed report for individual archives, Mii checksums and sidecars. Missing optional metadata can still produce warnings.
 - **Restore** compares installed and archived saves side by side. Matching sizes alone do not determine equality. Review every page before the separate NAND confirmation.
 - **Game grid** shows Wii blocks for the highlighted save and checks installed games against their latest local backups. Restore comparisons show blocks and KiB. Each file rounds up to a 16 KiB NAND cluster, then eight clusters make one display block.
