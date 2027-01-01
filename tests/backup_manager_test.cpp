@@ -38,7 +38,11 @@ int main(int argc,char** argv){
   assert(ISFS_CreateDir(data.c_str(),0,3,3,3)==0);setAttr(data,owner);readArchive(join(src,ids[i]+".sbw"),data,&owner);
  }
  std::set<string> picked{ids[0],ids[1]};
- auto result=backupEverything(&picked,false);assert(result.complete&&result.summary.find(outcomeCounts("Game archives",2,0,0,0))!=string::npos);
+ auto installed=allGameIds(namedInstalledGames());assert(installed==picked);
+ auto archives=allGameIds(namedArchiveGames(src));assert(archives.size()==4);
+ auto gamesOnly=planBatch(src,MiiMode::Replace,&archives,false);
+ assert(!gamesOnly.hasMii&&gamesOnly.items.size()==4&&loadNandDB()==db);
+ auto result=backupEverything(&installed,false);assert(result.complete&&result.summary.find(outcomeCounts("Game archives",2,0,0,0))!=string::npos);
  assert(result.summary.find(outcomeCounts("Mii database",0,0,1,0))!=string::npos);
  string dest=root+"/backups/0001";assert(fatArchives(dest).size()==2&&!exists(join(dest,"RFL_DB.dat")));
  auto plan=planBatch(src,MiiMode::Replace,&picked,false);assert(!plan.hasMii&&plan.items.size()==2&&plan.ready==2);

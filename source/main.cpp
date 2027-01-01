@@ -1108,6 +1108,11 @@ static vector<NamedGame> namedArchiveGames(const string& src,bool discOnly=false
  if(quit||externalIoFault)die("Backup browsing interrupted");
  sortNamedGames(out);return out;
 }
+static std::set<string> allGameIds(const vector<NamedGame>& games){
+ std::set<string> ids;
+ for(const auto& g:games)if(!ids.insert(g.id).second)die("Duplicate game archive");
+ return ids;
+}
 // Keep the summary independent of screen scrolling and keep the full report
 // in a new directory. Never replace an old report or an archive.
 static uint64_t nowMs(){
@@ -1277,7 +1282,7 @@ static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace,const
   p.hasMii=true;p.budget.mii();
   p.changes.push_back({"Mii database",std::to_string(countMiis(p.miiPlan.original))+" Miis",std::to_string(countMiis(p.miiPlan.source))+" Miis",p.miiPlan.original==p.miiPlan.result?"Unchanged":"Result: "+std::to_string(countMiis(p.miiPlan.result))+" Miis"});
   p.details=miiPlanSummary(p.miiPlan)+"\n";
- }else p.details="No Mii database in snapshot; Miis will not change.\n";
+ }else p.details=includeMii?"No Mii database in snapshot; Miis will not change.\n":"Games only. Miis will not change.\n";
  auto files=fatArchives(src);
  if(selected){
   files.erase(std::remove_if(files.begin(),files.end(),[&](const string& f){return !selected->count(f.substr(0,16));}),files.end());
@@ -2165,34 +2170,41 @@ static void showTitles(){
  else{int sel=chooseGame("Installed save titles",games);if(sel>=0){header("Installed game details");auto& g=games[sel];Payload p;measureLive(np(titlePath(g.id),"data"),p);
   progress(sbwnames::fullLabel(g.id,g.banner)+" | "+p.blocks()+" | "+backupState(BackupIndex{},g.id));waitReturn();}}
 }
+static void browseSnapshotGames(const string& src);
 static void gameMenu(const string& device){
  while(!quit&&!externalIoFault){
-  int x=menu("Game Save Manager",{"Back up selected games","Restore selected games","Browse installed saves","Back"});
-  if(x<0||x==3)return;
-  if(x==0){
+  int x=menu("Game Save Manager",{"Back up all games","Back up selected games","Restore all games","Restore selected games","View installed games","View backup games","Back"},"Game saves only. Miis stay unchanged.");
+  if(x<0||x==6)return;
+  bool all=x==0||x==2;
+  if(x==0||x==1){
    header("Reading installed game names");auto games=namedInstalledGames();
-   auto chosen=chooseGames("Select games to back up",games);
+   if(games.empty()){header("Game backup");progress("No initialized game saves found.");waitReturn();continue;}
+   auto chosen=all?allGameIds(games):chooseGames("Select games to back up",games);
    if(chosen.empty())continue;
-   string prompt="Back up "+std::to_string(chosen.size())+(chosen.size()==1?" selected game save?":" selected game saves?");
+   string prompt=string(all?"Back up all installed game saves (":"Back up selected game saves (")+std::to_string(chosen.size())+")?";
    if(chosen.size()==1)for(auto& g:games)if(chosen.count(g.id))prompt+="\n"+sbwnames::fullLabel(g.id,g.banner);
    if(confirmBackup(prompt+"\nMiis will not be included.")){
-    header("Back up selected games");prepareOutput(device);auto r=backupEverything(&chosen,false);waitScanResult("Game backup results",r,"selected_game_backup.txt");
+    header(all?"Back up all games":"Back up selected games");prepareOutput(device);auto r=backupEverything(&chosen,false);waitScanResult("Game backup results",r,all?"all_game_backup.txt":"selected_game_backup.txt");
    }
    continue;
   }
-  if(x==1){
+  if(x==2||x==3){
    ensureWritable();string src=chooseSource();if(src.empty())continue;
-   header("Reading backup game names");auto games=namedArchiveGames(src);auto chosen=chooseGames("Select games to restore",games);
+   header("Reading backup game names");auto games=namedArchiveGames(src);
+   if(games.empty()){header("Game restore");progress("No game saves in this backup. Choose another backup.");waitReturn();continue;}
+   auto chosen=all?allGameIds(games):chooseGames("Select games to restore",games);
    if(chosen.empty())continue;
-   header("Selected games preflight");prepareOutput(device);auto p=planBatch(src,MiiMode::Replace,&chosen,false);
+   header(all?"All games preflight":"Selected games preflight");prepareOutput(device);auto p=planBatch(src,MiiMode::Replace,&chosen,false);
    if(!p.ready&&!p.create){header("Restore blocked");progress("No selected game is eligible.");progress(batchPreview(p));waitReturn();continue;}
    string list;for(auto& item:p.items)list+=item.label+" - "+planLabel(item.state)+"\n";
-   if(reviewChanges(p.changes,p.budget)&&confirm(batchPreview(p)+"Restore "+std::to_string(chosen.size())+(chosen.size()==1?" selected game?":" selected games?")+" Miis and unselected saves will not change.\n"+list,p.listingUnsigned>0)){
-    header("Restore selected games");auto r=restoreBatch(p);waitScanResult("Game restore results",r,"selected_game_restore.txt");
+   string prompt=all?"Restore all eligible games from this backup? Miis and games outside the backup will not change.":"Restore selected games ("+std::to_string(chosen.size())+")? Miis and unselected saves will not change.";
+   if(reviewChanges(p.changes,p.budget)&&confirm(batchPreview(p)+prompt+"\n"+list,p.listingUnsigned>0)){
+    header(all?"Restore all games":"Restore selected games");auto r=restoreBatch(p);waitScanResult("Game restore results",r,all?"all_game_restore.txt":"selected_game_restore.txt");
    }
    continue;
   }
-  if(x==2)showTitles();
+  if(x==4)showTitles();
+  if(x==5){string src=chooseSource();if(!src.empty())browseSnapshotGames(src);}
  }
 }
 static bool chooseMiiMode(MiiMode& mode,bool bulk){
