@@ -25,7 +25,12 @@ int main(){
  string t="0001000052535045",base=titlePath(t),data=np(base,"data"),path=np(data,"play.dat");
  fs::create_directories(root+"/backups/0001");fs::create_directories(root+"/backups/0003");
  putfile(root+"/backups/0001/keep","preserved");
- assert(snapshot("backups")==root+"/backups/0002");assert(snapshot("backups")==root+"/backups/0004");
+ assert(snapshot("backups")==root+"/backups/Game_Backup_0002");
+ assert(snapshot("backups",BackupKind::Mii)==root+"/backups/Mii_Backup_0004");
+ assert(snapshot("backups",BackupKind::Full)==root+"/backups/Full_Backup_0005");
+ assert(slotNumber("0001","backups")=="0001"&&slotNumber("game_backup_0002","backups")=="0002");
+ assert(slotNumber("Mii_Backup_0001.part","backups").empty()&&slotNumber("Rollback_0001","backups").empty());
+ assert(slotNumber("Rollback_0001","rollback")=="0001"&&slotNumber("0002","rollback")=="0002");
  assert(fs::exists(root+"/backups/0001/keep"));
  fs::create_directories(pathFor(data.c_str())); mockAttrs[base]={0,0,0,3,3,3};mockAttrs[data]={0x1050,0x3031,0,3,1,0};mockAttrs[path]=mockAttrs[data];
  putfile(pathFor(path.c_str()),string((char*)bytes.data(),65539));
@@ -37,8 +42,8 @@ int main(){
  putfile(pathFor(path.c_str()),"new progress");assert(!nandMatchesArchive(t,proof.file));
  fails([&]{captureSaveMeta(proof.file,uids);});
  assert(restoreTitle(proof.file));assert(nandMatchesArchive(t,proof.file));
- assert(fs::exists(root+"/rollback/0001/"+t+".sbw"));
- assert(!fs::exists(root+"/rollback/0001/verify"));
+ assert(fs::exists(root+"/rollback/Rollback_0001/"+t+".sbw"));
+ assert(!fs::exists(root+"/rollback/Rollback_0001/verify"));
  // Permission differences must not be misclassified as identical.
  mockAttrs[path].r=1;assert(!nandMatchesArchive(t,proof.file));
  // Failed NAND read is not interpreted as a harmless mismatch.

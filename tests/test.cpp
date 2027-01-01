@@ -40,7 +40,7 @@ int main(int argc,char** argv){
  expectFailure([&]{restoreMii(root+"/import.dat");});assert(contents(pathFor(DB))==original);
  probeNand();assert(stagePassed);assert(contents(pathFor(DB))==original);assert(!fs::exists(pathFor(DBTMPDIR))&&!fs::exists(pathFor(DBTESTDIR)));
  restoreMii(root+"/import.dat");assert(contents(pathFor(DB))==newer);verifyAttr(DB,liveAttrs);
- assert(contents(root+"/rollback/0002/RFL_DB.dat")==original);
+ assert(contents(root+"/rollback/Rollback_0002/RFL_DB.dat")==original);
  putfile(root+"/restore-original.dat",original);failRenameTo=DB;
  expectFailure([&]{restoreMii(root+"/restore-original.dat");});assert(contents(pathFor(DB))==newer);
  failRenameTo=DBTEST;expectFailure([&]{probeNand();});assert(!stagePassed);assert(contents(pathFor(DB))==newer);assert(!fs::exists(pathFor(DBTMP)));probeNand();assert(stagePassed);

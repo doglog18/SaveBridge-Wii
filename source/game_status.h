@@ -56,17 +56,20 @@ struct BackupIndex{
   for(;;){
    errno=0;auto entry=readdir(d);if(!entry){if(errno)readable=false;break;}
    string name=entry->d_name;
-   if(name.size()==4&&name.find_first_not_of("0123456789")==string::npos)dirs.push_back(join(path,name));
+   if(!slotNumber(name,"backups").empty())dirs.push_back(join(path,name));
   }
   closedir(d);
  }
  string latest(const string& id)const{
   if(!readable)die("Cannot read backup folders");
-  string best;time_t newest=0;
+  string best,bestNumber;time_t newest=0;
   for(auto& dir:dirs){
    auto file=join(dir,id+".sbw");struct stat st{};
    if(stat(file.c_str(),&st)){if(errno==ENOENT)continue;die("Cannot check backup");}
-   if(best.empty()||st.st_mtime>newest||(st.st_mtime==newest&&file>best)){best=file;newest=st.st_mtime;}
+   string number=dir.substr(dir.size()-4);
+   if(best.empty()||st.st_mtime>newest||(st.st_mtime==newest&&number>bestNumber)){
+    best=file;newest=st.st_mtime;bestNumber=number;
+   }
   }
   return best;
  }

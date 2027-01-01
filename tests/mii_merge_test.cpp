@@ -77,7 +77,7 @@ int main(int argc,char** argv){
  save(pathFor(DB),dst);auto plan=planBatch(root+"/import",MiiMode::Merge);assert(plan.hasMii&&plan.miiPlan.added==3);
  auto r=restoreBatch(plan);assert(r.complete&&loadNandDB()==merge.result&&loadDB(db)==src);
  plan=planBatch(root+"/import",MiiMode::Merge);assert(!plan.miiPlan.added);r=restoreBatch(plan);assert(r.complete&&loadNandDB()==merge.result);
- assert(loadDB(root+"/rollback/0001/RFL_DB.dat")==dst);
+ assert(loadDB(root+"/rollback/Rollback_0001/RFL_DB.dat")==dst);
  save(pathFor(DB),dst);
  auto selectedPlan=makeMiiPlan(src,dst,MiiMode::Merge,&selected);
  assert(restoreMii(db,MiiMode::Merge,&selectedPlan));assert(loadNandDB()==subset.result&&loadDB(db)==src);
@@ -94,7 +94,7 @@ int main(int argc,char** argv){
  pair[80]=pair[5];fails([&]{unpackMiis(pair);});
  auto broken=single;broken[22]^=1;fails([&]{unpackMiis(broken);});
  broken.pop_back();fails([&]{unpackMiis(broken);});
- auto folder=snapshot("backups"),file=join(folder,MII_SELECTION);
+ auto folder=snapshot("backups",BackupKind::Mii),file=join(folder,MII_SELECTION);
  writeSelection(file,single);fails([&]{writeSelection(file,single);});
  assert(snapshotInfo(folder).miis==1&&browseMiis(folder)==sparse);
  assert(!verifySnapshot(folder).integrityFailed);

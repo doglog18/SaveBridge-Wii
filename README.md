@@ -128,7 +128,9 @@ Final result cards stay on screen. Use Left/Right to switch outcome groups (game
 - **Manage Backups → Rollback Manager**: browse numbered rollback snapshots, verify them, and explicitly restore one existing initialized game or the full Mii database. This creates another verified rollback backup before replacement. A Mii rollback requires the original full-file CRC report. This is not a full NAND undo, title installer or listing reversal; it does not remove newly created titles or restore missing content. A verified full NAND backup and recovery method are required before confirming. Never use ordinary rollback if a NAND staging/recovery path is active.
 - **Manage Backups → Storage information**: selected storage capacity, free and used space, when the mounted filesystem exposes those values. The dashboard also shows the free-space summary and usage bar.
 
-Open **Manage Backups → Browse snapshots** and choose the numbered backup you want to check. In this example, Backup 0006 contains two games and 39 Miis.
+Open **Manage Backups → Browse snapshots** to see icons, counts, sizes in details and dates. New snapshots carry their creation time in `created.txt`. Older snapshots show their modification time. Keep the entire folder together. SaveBridge leaves existing numbered folders in place and reserves their numbers. Rollbacks have their own sequence.
+
+Restore pickers show compatible content only. A selected Mii backup supports merging through **Restore selected Miis**. It cannot replace a whole Mii database. Browse and Verify still show all snapshots. Counts describe the available files. Verify a backup before restoring it.
 
 | Browse snapshots | Choose a source |
 | --- | --- |
@@ -238,9 +240,9 @@ Open **Tools & Diagnostics** for the read-only preflight. **Repair a game listin
 
 | Location | Purpose |
 |---|---|
-| `savebridge/backups/NNNN/` | Numbered snapshots |
+| `savebridge/backups/Game_Backup_NNNN/`, `Mii_Backup_NNNN/`, `Full_Backup_NNNN/` | Games, Miis, or both. Legacy `NNNN` folders still work |
 | `savebridge/import/` | Explicit import source |
-| `savebridge/rollback/NNNN/` | Verified original data before replacements |
+| `savebridge/rollback/Rollback_NNNN/` | Verified original data before replacements |
 | `savebridge/reports/NNNN/` | Preflight and operation reports; restore journal |
 | `savebridge/diagnostics_v0404.txt` | Session diagnostics |
 

@@ -215,7 +215,8 @@ inline void icon(Surface& s,int x,int y,int id,Color c){
   for(int j=0;j<9;j++)s.rect({x+30+j,y+9+j,2,18-2*j},c);
  }
 }
-inline void drawMenu(Surface& s,const string& title,const vector<string>& items,const string& sub,int sel,bool dash,int px=-1,int py=-1,const string& storage="",int usedPct=-1){
+struct SourceRow{string title,date,counts;int symbol;};
+inline void drawMenu(Surface& s,const string& title,const vector<string>& items,const string& sub,int sel,bool dash,int px=-1,int py=-1,const string& storage="",int usedPct=-1,const vector<SourceRow>* sources=nullptr){
  base(s,dash?"SaveBridge Wii":title,sub);
  if(dash){
   const std::array<Color,8> colors{0x008be9,0x00ac96,0x8252bd,0xf98929,0x218ed3,0x49ac38,0x607a91,0x435875};
@@ -237,6 +238,16 @@ inline void drawMenu(Surface& s,const string& title,const vector<string>& items,
   for(int r=0;r<LIST_ROWS;r++){
    int i=page*LIST_ROWS+r;if(i>=(int)items.size())break;
    Rect a=row(r);shell(s,a,i==sel);
+   if(sources&&i<int(sources->size())){
+    const auto& entry=(*sources)[i];
+    const Color colors[]={0x0088d7,0x008976,0x7954b8,0xbf6a2e,0x426c98};
+    icon(s,a.x+9,a.y+1,entry.symbol,colors[std::clamp(entry.symbol,0,4)]);
+    text(s,a.x+56,a.y+2,entry.title,fg,2,253);
+    text(s,a.x+56,a.y+21,entry.date,muted,1,253);
+    auto counts=fit(entry.counts,250,2);
+    text(s,a.x+a.w-15-width(counts,2),a.y+10,counts,blue,2,250);
+    continue;
+   }
    string name=items[i],id;auto at=name.rfind(" [");
    if(at!=string::npos&&name.back()==']'){id=name.substr(at+1);name.resize(at);}
    int idw=id.empty()?0:std::min(252,width(id,2)+14);

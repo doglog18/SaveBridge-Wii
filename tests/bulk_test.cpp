@@ -43,7 +43,7 @@ int main(int argc,char** argv){
  auto bad=mockTmd(ids[0]);bad[0x1df]=2;fails([&]{validateDiscTmd(bad,ids[0]);});
  bad=mockTmd(ids[0]);bad[0x193]^=1;fails([&]{validateDiscTmd(bad,ids[0]);});
  bad=mockTmd(ids[0]);bad[3]=2;fails([&]{validateDiscTmd(bad,ids[0]);});
- string snapshot=root+"/backups/0001";
+ string snapshot=root+"/backups/Full_Backup_0001";
  auto integrity=verifySnapshot(snapshot);assert(integrity.complete&&!integrity.warnings);
  assert(integrity.summary.find(outcomeCounts("Game archives",4,0,0,0))!=string::npos);
  assert(integrity.summary.find(outcomeCounts("Ownership metadata",4,0,0,0))!=string::npos);
