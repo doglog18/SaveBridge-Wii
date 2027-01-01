@@ -13,7 +13,7 @@ int main(){
  assert(image.size()==side*side&&render()==image&&data==original);
  // Check whites on both sides of both irises, away from the catchlight.
  for(int style:{2,4,20,43,44,0}){
-  data=original;data[40]=style<<2;data[42]=0xa8;
+  data=original;data[40]=style<<2;data[41]=(4<<5)|12;data[42]=0xa8; // neutral lid rotation
   auto face=render();
   for(int x:{71,105})for(int sign:{-1,1}){
    auto color=face[43*side+(x+sign*9)/2];
