@@ -1,38 +1,3 @@
-
-enum class SourceFor { Any, Games, MiiMerge, MiiDatabase, Combined };
-static bool compatibleSource(const SnapshotInfo& s,SourceFor use){
- bool mii=s.hasMii&&s.miis>=0;
- switch(use){
-  case SourceFor::Games:return s.games>0;
-  case SourceFor::MiiMerge:return mii&&s.miis>0;
-  case SourceFor::MiiDatabase:return mii&&!s.selection;
-  case SourceFor::Combined:return !s.selection&&(s.hasMii?mii:s.games>0);
-  default:return true;
- }
-}
-static string inventoryLabel(const SnapshotInfo& s){
- string out;
- if(s.games)out=std::to_string(s.games)+(s.games==1?" game":" games");
- if(s.hasMii){
-  if(!out.empty())out+=", ";
-  out+=s.miis<0?"Invalid Mii data":std::to_string(s.miis)+(s.miis==1?" Mii":" Miis")+(s.selection?" (selected)":"");
- }
- if(out.empty())out="No saves";
- if(s.partial)out+=" / Unfinished";
- return out;
-}
-static string snapshotKind(const SnapshotInfo& s){
- if(s.games)return s.hasMii?"Full Backup":"Game Backup";
- return s.hasMii?"Mii Backup":"Snapshot";
-}
-static time_t createdTime(const string& path){
- string p=join(path,"created.txt");struct stat st{};
- if(stat(p.c_str(),&st)||!S_ISREG(st.st_mode)||st.st_size<1||st.st_size>11)return 0;
- char text[12]={};FatFile f(p,"rb");size_t n=size_t(st.st_size);
- if(fread(text,1,n,f.f)!=n||string(text,n).find_first_not_of("0123456789")!=string::npos)return 0;
- auto raw=std::strtoll(text,nullptr,10);time_t t=time_t(raw);
- return static_cast<long long>(t)==raw&&dateLabel(t)!="Date unavailable"?t:0;
-}
 #pragma once
 // Snapshot inventory and local integrity checks. Included after archive, Mii,
 // metadata and result helpers. This module does not call ISFS or restore APIs.
@@ -87,6 +52,40 @@ static SnapshotInfo snapshotInfo(const string& path){
  }
  if(externalIoFault)die("Storage I/O fault while inspecting snapshot");
  return s;
+}
+enum class SourceFor { Any, Games, MiiMerge, MiiDatabase, Combined };
+static bool compatibleSource(const SnapshotInfo& s,SourceFor use){
+ bool mii=s.hasMii&&s.miis>=0;
+ switch(use){
+  case SourceFor::Games:return s.games>0;
+  case SourceFor::MiiMerge:return mii&&s.miis>0;
+  case SourceFor::MiiDatabase:return mii&&!s.selection;
+  case SourceFor::Combined:return !s.selection&&(s.hasMii?mii:s.games>0);
+  default:return true;
+ }
+}
+static string inventoryLabel(const SnapshotInfo& s){
+ string out;
+ if(s.games)out=std::to_string(s.games)+(s.games==1?" game":" games");
+ if(s.hasMii){
+  if(!out.empty())out+=", ";
+  out+=s.miis<0?"Invalid Mii data":std::to_string(s.miis)+(s.miis==1?" Mii":" Miis")+(s.selection?" (selected)":"");
+ }
+ if(out.empty())out="No saves";
+ if(s.partial)out+=" / Unfinished";
+ return out;
+}
+static string snapshotKind(const SnapshotInfo& s){
+ if(s.games)return s.hasMii?"Full Backup":"Game Backup";
+ return s.hasMii?"Mii Backup":"Snapshot";
+}
+static time_t createdTime(const string& path){
+ string p=join(path,"created.txt");struct stat st{};
+ if(stat(p.c_str(),&st)||!S_ISREG(st.st_mode)||st.st_size<1||st.st_size>11)return 0;
+ char text[12]={};FatFile f(p,"rb");size_t n=size_t(st.st_size);
+ if(fread(text,1,n,f.f)!=n||string(text,n).find_first_not_of("0123456789")!=string::npos)return 0;
+ auto raw=std::strtoll(text,nullptr,10);time_t t=time_t(raw);
+ return static_cast<long long>(t)==raw&&dateLabel(t)!="Date unavailable"?t:0;
 }
 static string snapshotContents(const SnapshotInfo& s){
  return std::to_string(s.games)+" games | "+(s.hasMii?(s.miis>=0?std::to_string(s.miis)+(s.miis==1?" Mii":" Miis")+(s.selection?" selected":""):"Mii DB invalid"):"No Miis")+" | "+sizeLabel(s.bytes);
