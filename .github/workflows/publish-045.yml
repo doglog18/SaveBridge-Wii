@@ -1,4 +1,4 @@
-name: Refresh v0.4.5 Beta Mii screenshots
+name: Refresh v0.4.5 Beta backup and restore counts
 on:
   push:
     branches: [release/publish-v0.4.5-beta]
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Update only the two Mii images in the existing release description
+      - name: Update only the backup summary and restore preview in the existing release description
         env:
           GH_TOKEN: ${{ github.token }}
         shell: python
@@ -23,13 +23,13 @@ jobs:
           body = release['body']
           root = 'https://raw.githubusercontent.com/doglog18/SaveBridge-Wii/'
           old = root + 'f78977cedda6aa4415484a34755e40285c3fe8da/docs/screenshots/'
-          new = root + '7a7d0d4275737d4eaf22a4cf62416fc289c5f730/docs/screenshots/'
+          new = root + '3c2a1012d6cbfcd8359a39dfe26d66da42afe1a0/docs/screenshots/'
           for key, before, after in [
-              ('installed', 'Eight installed Miis with slot numbers and gender icons', 'Installed Miis on page 1 of 5, showing slots 1–5 and 7–9'),
-              ('backup', 'Last page of a 39-Mii backup showing slots 33 through 39', 'Backed-up Miis on page 1 of 5, showing the same eight Miis in their original slots')
+              ('actions', 'Verify the selected backup', 'Backup snapshot showing two games and 39 Miis'),
+              ('preview', 'Review changes before restoring', 'Restore preview showing 39 Miis retained and two existing saves')
           ]:
-              src = f'![{before}]({old}mii-{key}.jpg)'
-              dst = f'![{after}]({new}mii-{key}.png)'
+              src = f'![{before}]({old}{key}.jpg)'
+              dst = f'![{after}]({new}{key}.png)'
               assert body.count(src) + body.count(dst) == 1
               body = body.replace(src, dst)
           if body != release['body']:
