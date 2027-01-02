@@ -28,7 +28,7 @@ static void checkInventory(const string& dir,const vector<SnapshotFile>& files,b
  }
  a.finishRead();
  if(!actual.empty())
-  die("Unexpected backup payload: "+f.first);
+  die("Unexpected backup payload: "+actual.begin()->first);
 }
 static void finishInventory(const string& dir){
  auto files=snapshotFiles(dir);
@@ -40,6 +40,7 @@ static void finishInventory(const string& dir){
   a.byte(f.name.size());a.put(f.name.data(),f.name.size());a.word(f.size);
  }
  a.finishWrite();
+ if(!exists(join(dir,INVENTORY)))die("Inventory missing after write");
  checkInventory(dir,snapshotFiles(dir),true);
  if(externalIoFault||quit||std::remove(join(dir,PENDING).c_str()))die("Cannot finalize backup inventory");
 }

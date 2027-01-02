@@ -29,6 +29,17 @@ int main(int argc,char** argv){
  vector<u8> db(MII_END);auto a=miiRecord(db,5);a[3]='A';a[24]=1;a[31]=2;
  memcpy(bytes.data()+0x60+99*0x455,a+24,8);
  auto players=sportsTable(bytes);assert(players.supported&&players.ids.size()==1);
+ // Exercise both the archive reader and the installed save reader with identical bytes.
+ nandRoot=root+"/nand";auto data=np(titlePath(SPORTS_US),"data");
+ fs::create_directories(pathFor(data.c_str()));
+ auto live=pathFor(np(data,"RPSports.dat").c_str());
+ {std::ofstream f(live,std::ios::binary);f.write((const char*)bytes.data(),bytes.size());assert(f.good());}
+ auto arc=join(root,"sports.sbw");
+ {Archive a(arc,"wb");a.put("SBW1",4);a.put(SPORTS_US,16);a.byte(2);a.byte(12);
+  a.put("RPSports.dat",12);a.word(0);a.word(bytes.size());a.put(bytes.data(),bytes.size());a.byte(0);a.finishWrite();}
+ PlayerLinks parsed;assert(readArchive(arc,"",nullptr,nullptr,nullptr,&parsed)==SPORTS_US);
+ assert(parsed.supported&&parsed.ids==players.ids&&installedSports().crc==parsed.crc);
+ damage(live);assert(installedSports().crc!=parsed.crc);
  bool warn=false;assert(linkReview(players,db,&db,warn).find("1/1")!=string::npos&&!warn);
  auto moved=db;memcpy(miiRecord(moved,7),a,MII_BYTES);memset(miiRecord(moved,5),0,MII_BYTES);
  assert(linkReview(players,moved,&db,warn).find("Moved: 1")!=string::npos&&warn);

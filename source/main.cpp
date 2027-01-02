@@ -2526,13 +2526,17 @@ static void browseBackups(const string& device){
   progress("Selected storage only; NAND not included.");waitReturn();return;
  }
  string src=chooseSource();if(src.empty())return;
+ header("Checking backup");
+ auto health=verifySnapshot(src);
+ if(quit||externalIoFault)return;
+ string status=!health.complete?"Check stopped":health.integrityFailed?"Invalid or incomplete":health.warnings?"Review warnings":"Verified";
  for(;;){
-  auto info=snapshotInfo(src);int k=menu("Backup snapshot",{"Browse game saves","Browse Miis","Verify backup","Snapshot details","Back"},snapshotContents(info));
+  auto info=snapshotInfo(src);int k=menu("Backup snapshot",{"Browse game saves","Browse Miis","Verify backup","Snapshot details","Back"},status+" | "+snapshotContents(info));
   if(k<0||k==4)return;
   if(k==0)browseSnapshotGames(src);
   else if(k==1){if(info.hasMii)inspectMiis(browseMiis(src));else{header("Backup details");progress("No Mii database in this snapshot.");waitReturn();}}
   else if(k==2)verifySource(device,src);
-  else if(k==3){header("Backup snapshot details");progress(snapshotDescription(info));progress("Snapshot: "+src);progress("Size includes top-level snapshots and metadata; dates reflect file modification times.");progress("Preview only; Verify Backups checks integrity.");waitReturn();}
+  else if(k==3){header("Backup snapshot details");progress(snapshotDescription(info));progress("Snapshot: "+src);progress("Size includes top-level snapshots and metadata; dates reflect file modification times.");progress(status+"\n"+health.summary);waitReturn();}
   if(quit||externalIoFault)return;
  }
 }
