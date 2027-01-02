@@ -1506,7 +1506,7 @@ static ScanResult restoreBatch(const BatchPlan& p){
  }catch(const std::exception& e){error=e.what();failed++;if(activeSave)gameFailed++;lockRestores();logLine("Bulk restore stopped: "+error);r.details+="STOP: "+error+"\n";}
  unsigned accounted=restored+created+identical+skipped;
  unsigned miiSkip=!p.hasMii,miiNotRun=p.hasMii&&mii=="not attempted",miiFailed=mii=="started; result not verified",miiOk=1-miiSkip-miiNotRun-miiFailed;
- r.warnings=skipped||listingSkipped||listingFailed||miiFailed;
+ r.warnings=skipped||listingSkipped||listingFailed||miiFailed||p.linkWarning;
  string links;
  if(r.complete&&p.players.supported){
   try{
