@@ -7,9 +7,11 @@ static void autoVerify(ScanResult& r,const string& dir,const vector<string>& gam
   uiStage("Verifying finished snapshot");
   for(auto& id:games)if(!exists(join(dir,id+".sbw")))die("Missing expected archive "+id);
   if(miis&&!verifyMiiFile(join(dir,"RFL_DB.dat")))die("Missing Mii verification report");
-  auto checked=verifySnapshot(dir);
+  auto checked=verifySnapshot(dir,true);
   r.details+="\nAutomatic verification\n"+checked.summary+checked.details;
   if(!checked.complete||checked.integrityFailed||externalIoFault)die("Integrity scan failed or interrupted");
+  if(!miis&&games.empty()&&!hasSelection(dir))die("Missing selected Mii file");
+  finishInventory(dir);
   r.warnings|=checked.warnings;
   r.summary=outcomeCounts("Auto verification",1,0,0,0)+r.summary;
  }catch(const std::exception& e){

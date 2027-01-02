@@ -1,7 +1,7 @@
-name: Wii 0.4.6 beta build
+name: Wii 0.4.7 beta build
 on:
   push:
-    branches: [feature/safer-backups-046-beta]
+    branches: [feature/reliability-047-beta]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
       - run: make -j2 && sha256sum apps/savebridge_wii/boot.dol | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: SaveBridge-Wii-v0.4.6-beta
+          name: SaveBridge-Wii-v0.4.7-beta
           path: |
             apps/savebridge_wii/
             SHA256SUMS

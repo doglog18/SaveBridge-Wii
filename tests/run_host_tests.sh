@@ -7,7 +7,7 @@ python3 tests/generate_fixtures.py "$work/fixtures"
 db="$work/fixtures/fixture.dat"
 archives=("$work/fixtures/0001000052535045.sbw" "$work/fixtures/00010000525a5045.sbw" "$work/fixtures/00010000525a5445.sbw" "$work/fixtures/00010000534a4f45.sbw")
 passed=0
-for test in safety46_test test bulk_test creation_test performance_test listing_recovery_test listing_guard_test audit_test storage_scan_test setattr_patch_test mii_merge_test mii_preview_test game_names_test gui_layout_test backup_manager_test cover_art_test; do
+for test in reliability47_test safety46_test test bulk_test creation_test performance_test listing_recovery_test listing_guard_test audit_test storage_scan_test setattr_patch_test mii_merge_test mii_preview_test game_names_test gui_layout_test backup_manager_test cover_art_test; do
     extra=()
     if [[ "$test" == cover_art_test ]]; then
         # libpng development package (or explicitly supplied flags)
@@ -19,7 +19,7 @@ for test in safety46_test test bulk_test creation_test performance_test listing_
     args=()
     case "$test" in
         test) args=("$db");;
-        bulk_test|backup_manager_test) args=("$db" "${archives[@]}");;
+        reliability47_test|bulk_test|backup_manager_test) args=("$db" "${archives[@]}");;
         creation_test) args=("${archives[@]}");;
         mii_merge_test) args=("$db" "$db");;
     esac

@@ -48,6 +48,16 @@ inline Fat32 fat32(const U8* p,unsigned ss,U64 bound){
 }
 struct Candidate { U32 start,sectors; };
 struct Result { vector<Candidate> volumes; vector<string> log; };
+// Only retry read-only partition discovery. A failed read may dirty the buffer.
+template<class Reader,class Pause>
+bool probeRead(U32 lba,U8* dst,unsigned ss,Reader read,Pause pause){
+ for(unsigned i=0;i<3;++i){
+  std::memset(dst,0,ss);
+  if(read(lba,dst))return true;
+  if(i<2)pause();
+ }
+ return false;
+}
 // Reader receives the sector number and an aligned buffer at least ss bytes.
 template<class Reader>
 Result scan(unsigned ss,Reader read){

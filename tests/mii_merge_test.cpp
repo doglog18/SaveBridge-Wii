@@ -95,7 +95,9 @@ int main(int argc,char** argv){
  auto broken=single;broken[22]^=1;fails([&]{unpackMiis(broken);});
  broken.pop_back();fails([&]{unpackMiis(broken);});
  auto folder=snapshot("backups",BackupKind::Mii),file=join(folder,MII_SELECTION);
- writeSelection(file,single);fails([&]{writeSelection(file,single);});
+ assert(snapshotInfo(folder).incomplete&&verifySnapshot(folder).integrityFailed);
+ writeSelection(file,single);ScanResult finished;finished.complete=true;autoVerify(finished,folder,{},false);
+ assert(finished.complete&&!snapshotInfo(folder).incomplete);fails([&]{writeSelection(file,single);});
  assert(snapshotInfo(folder).miis==1&&browseMiis(folder)==sparse);
  assert(!verifySnapshot(folder).integrityFailed);
  save(pathFor(DB),dst);assert(preflightSnapshot(folder).complete);

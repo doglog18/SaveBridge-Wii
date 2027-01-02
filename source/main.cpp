@@ -267,7 +267,7 @@ static void storageProbe(const string& device){
  string p=join(root,"storage_test.txt");
  // Never overwrite an existing test, so every run proves a new write.
  for(unsigned i=1;exists(p);i++){if(i>9999)die("Too many storage test files");p=join(root,"storage_test_"+std::to_string(i)+".txt");}
- string msg="SaveBridge Wii v0.4.6 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
+ string msg="SaveBridge Wii v0.4.7 storage check\nDevice: "+device+"\nDirectory: "+root+"\n";
  progress("TEST 2/5: open "+p+" for creation");
  {FatFile f(p,"wb");progress("TEST 3/5: write test bytes");f.write(msg.data(),msg.size());progress("TEST 3/5: close/flush test file");f.close();}
  progress("TEST 4/5: reopen and verify bytes");
@@ -291,6 +291,7 @@ static string slotNumber(const string& name,const string& group){
   if(!strcasecmp(tag.c_str(),prefix))return digits;
  return {};
 }
+static constexpr const char* PENDING="backup.pending";
 static string snapshot(const string& prefix,BackupKind kind=BackupKind::Game){
  string base=join(root,prefix);mk(base);
  string tag;
@@ -310,6 +311,7 @@ static string snapshot(const string& prefix,BackupKind kind=BackupKind::Game){
   char b[16];snprintf(b,sizeof b,"%04u",slot);string p=join(base,tag+b);
   if(mkdir(p.c_str(),0777)==0){
    struct stat st{};if(stat(p.c_str(),&st)||!S_ISDIR(st.st_mode))die("New snapshot verification failed: "+p);
+   if(prefix=="backups"){FatFile marker(join(p,PENDING),"wb");marker.write("SBH1",4);marker.close();}
    if(!tag.empty()){
     auto now=std::time(nullptr);
     if(now>0){
@@ -569,7 +571,8 @@ template<class Writer> static void putEntry(Writer& a,const string& base,const s
 static void validateRel(const string& r){if(r.empty()||r.size()>47)die("Invalid archive path");size_t off=0;while(off<r.size()){auto end=r.find('/',off);auto part=r.substr(off,end==string::npos?string::npos:end-off);if(!validName(part))die("Unsafe archive path");if(end==string::npos)return;off=end+1;}die("Invalid trailing slash");}
 #include "capacity.h"
 struct Entry{string rel;bool dir;Attr a;};
-static string readArchive(const string& file,const string& stage="",const Attr* dest=nullptr,u32* digest=nullptr,Payload* usage=nullptr){
+#include "player_links.h"
+static string readArchive(const string& file,const string& stage="",const Attr* dest=nullptr,u32* digest=nullptr,Payload* usage=nullptr,PlayerLinks* sports=nullptr){
  Archive a(file,"rb");char hdr[4],title[17]={};a.get(hdr,4);a.get(title,16);string t(title,16);if(memcmp(hdr,"SBW1",4)||!allowedTitle(t))die("Invalid save archive header");
  const string live=np(titlePath(t),"data");
  std::set<string> seen,dirs;dirs.insert("");vector<Entry> directoryAttrs;u32 entries=0;uint64_t total=0;
@@ -579,6 +582,7 @@ static string readArchive(const string& file,const string& stage="",const Attr* 
  if(kind==1){if(usage)usage->entries++;dirs.insert(rel);if(dest){ck(ISFS_CreateDir(p.c_str(),at.flags,3,3,3),"Create staging directory");setAttr(p,at);directoryAttrs.push_back({rel,true,at});}continue;}
  u32 rem=a.word();if(usage)usage->file(rem);total+=rem;if(total>512ULL*1024*1024)die("Archive exceeds Wii NAND capacity");u32 fileSize=rem;uint32_t c=~0u;
  if(dest){ck(ISFS_CreateFile(p.c_str(),at.flags,3,3,3),"Create staging file");setAttr(p,at);NFile f(p,ISFS_OPEN_WRITE);while(rem){u32 n=std::min<u32>(CHUNK,rem);a.get(io,n);c=crc32(c,io,n);f.write(io,n);rem-=n;}f.close();verifyAttr(p,at);NFile v(p,ISFS_OPEN_READ);if(v.size()!=fileSize)die("Staged file length mismatch");uint32_t d=~0u;rem=fileSize;while(rem){u32 n=std::min<u32>(CHUNK,rem);v.read(io,n);d=crc32(d,io,n);rem-=n;}if(c!=d)die("Staged file verification failed");}
+ else if(sports&&t==SPORTS_US&&rel=="RPSports.dat"&&rem==SPORTS_BYTES){vector<u8> bytes(rem);a.get(bytes.data(),rem);*sports=sportsTable(bytes);}
  else while(rem){u32 n=std::min<u32>(CHUNK,rem);a.get(io,n);rem-=n;}
  }
  a.finishRead();if(digest)*digest=~a.crc;if(dest)for(auto i=directoryAttrs.rbegin();i!=directoryAttrs.rend();++i)verifyAttr(np(stage,i->rel),i->a);return t;
@@ -1188,7 +1192,10 @@ static string saveScanReport(const ScanResult& r,const string& filename){
   return "Report: "+path;
  }catch(const std::exception& e){return string("Report not verified: ")+e.what();}
 }
+static ScanResult verifySnapshot(const string&,bool finishing=false);
+static void requireHealthySnapshot(const string&);
 static ScanResult preflightSnapshot(const string& src){
+ requireHealthySnapshot(src);
  if(hasSelection(src)){
   ScanResult r;
   try{
@@ -1299,10 +1306,11 @@ static ScanResult preflightSnapshot(const string& src){
 // The only non-fatal skips are known unsupported states identified in preflight.
 // Never proceed past a newly encountered restore/verification failure.
 struct BatchItem {string name;SaveState state;ListingState listing;u32 archiveCrc;string label;};
-struct BatchPlan {Budget budget;vector<Difference> changes;string space;string source;bool hasMii=false;MiiRestorePlan miiPlan;unsigned ready=0,create=0,skip=0,listingReady=0,listingUnsigned=0,listingPreserved=0,listingSkipped=0;vector<BatchItem> items;string details;};
+struct BatchPlan {PlayerLinks players;bool incomingSports=false,linkWarning=false;string links;Budget budget;vector<Difference> changes;string space;string source;bool hasMii=false;MiiRestorePlan miiPlan;unsigned ready=0,create=0,skip=0,listingReady=0,listingUnsigned=0,listingPreserved=0,listingSkipped=0;vector<BatchItem> items;string details;};
 
 static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace,const std::set<string>* selected=nullptr,bool includeMii=true){
  if(includeMii&&hasSelection(src))die("Use Mii Manager > Restore selected Miis for this backup.");
+ requireHealthySnapshot(src);
  BatchPlan p;p.budget.restore();p.source=src;checkSharedGameStages();
  string db=join(src,"RFL_DB.dat");
  if(includeMii&&exists(db)){
@@ -1328,6 +1336,11 @@ static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace,const
   scanProgress("Preflight",++done,files.size(),label);
   auto gp=planGameRestore(join(src,n),readable?&uids:nullptr);auto plan=gp.save;
   p.changes.push_back(compareGame(p.budget,gp,join(src,n),label));
+  if(eligible(plan.state)&&plan.title==SPORTS_US){
+   p.incomingSports=true;u32 sum=0;
+   readArchive(join(src,n),"",nullptr,&sum,nullptr,&p.players);
+   if(sum!=plan.archiveCrc)die("Wii Sports archive changed during review");
+  }
   p.items.push_back({n,plan.state,gp.listing,plan.archiveCrc,label});
   if(listingWillAdd(gp.listing)){p.listingReady++;if(gp.listing==ListingState::ReadyUnsigned)p.listingUnsigned++;}else if(gp.listing==ListingState::Preserve)p.listingPreserved++;else if(gp.listing!=ListingState::NotApplicable)p.listingSkipped++;
   if(plan.state==SaveState::Existing)p.ready++;else if(eligible(plan.state))p.create++;else p.skip++;
@@ -1336,10 +1349,19 @@ static BatchPlan planBatch(const string& src,MiiMode mode=MiiMode::Replace,const
   p.details+=line+"\n";logLine(line);uiCounts(p.ready+p.create,0,p.skip);
  }
  if(quit||externalIoFault)die("Preflight interrupted; no restore started");
+ if(p.hasMii&&!p.incomingSports)p.players=optionalSports();
+ if(p.players.supported||p.incomingSports){
+  try{
+   auto db=p.hasMii?p.miiPlan.result:loadNandDB();
+   if(!dbProblem(db).empty())die("Invalid Mii database");
+   p.links=linkReview(p.players,db,p.hasMii?(p.incomingSports?&p.miiPlan.source:&p.miiPlan.original):nullptr,p.linkWarning);
+  }catch(const std::exception&){p.linkWarning=true;p.links="Wii Sports: Mii link check unavailable.\n";}
+  p.details+=p.links;
+ }
  p.space=p.budget.check();return p;
 }
 static string batchPreview(const BatchPlan& p){
- return p.space+"\nSnapshot: "+p.source+"\nMii database: "+(p.hasMii?miiPlanSummary(p.miiPlan):string("not included"))+"\nExisting saves: "+std::to_string(p.ready)+"\nCreate/restore empty: "+std::to_string(p.create)+"\nUnsupported - skip: "+std::to_string(p.skip)+"\nDisc listings to add: "+std::to_string(p.listingReady)+"\nEmpty-signature source listings: "+std::to_string(p.listingUnsigned)+"\nDisc content preserved: "+std::to_string(p.listingPreserved)+"\nDisc listing skips: "+std::to_string(p.listingSkipped)+"\n";
+ return p.space+"\n"+p.links+"Snapshot: "+p.source+"\nMii database: "+(p.hasMii?miiPlanSummary(p.miiPlan):string("not included"))+"\nExisting saves: "+std::to_string(p.ready)+"\nCreate/restore empty: "+std::to_string(p.create)+"\nUnsupported - skip: "+std::to_string(p.skip)+"\nDisc listings to add: "+std::to_string(p.listingReady)+"\nEmpty-signature source listings: "+std::to_string(p.listingUnsigned)+"\nDisc content preserved: "+std::to_string(p.listingPreserved)+"\nDisc listing skips: "+std::to_string(p.listingSkipped)+"\n";
 }
 static void journalLine(const string& journal,const string& text){
  if(externalIoFault)die("Storage I/O fault");
@@ -1483,6 +1505,15 @@ static ScanResult restoreBatch(const BatchPlan& p){
  unsigned accounted=restored+created+identical+skipped;
  unsigned miiSkip=!p.hasMii,miiNotRun=p.hasMii&&mii=="not attempted",miiFailed=mii=="started; result not verified",miiOk=1-miiSkip-miiNotRun-miiFailed;
  r.warnings=skipped||listingSkipped||listingFailed||miiFailed;
+ string links;
+ if(r.complete&&p.players.supported){
+  try{
+   auto now=installedSports();
+   if(!now.supported||now.crc!=p.players.crc)die("Player file changed");
+   auto db=loadNandDB();if(!dbProblem(db).empty())die("Invalid Mii database");
+   links="Wii Sports player file CRC matched. "+linkReview(now,db,p.hasMii?(p.incomingSports?&p.miiPlan.source:&p.miiPlan.original):nullptr,r.warnings);
+  }catch(const std::exception&){r.warnings=true;links="WARNING: Wii Sports record preservation could not be verified.\n";}
+ }else if(p.incomingSports)links="Wii Sports player links not verified.\n";
  r.summary=string(r.complete?"RESTORE SCAN COMPLETE":"RESTORE STOPPED")+"\n"+
   outcomeCounts("Game saves (incl. identical)",restored+created+identical,gameFailed,skipped,p.items.size()-accounted-gameFailed)+
   outcomeCounts("Mii database",miiOk,miiFailed,miiSkip,miiNotRun)+
@@ -1492,6 +1523,7 @@ static ScanResult restoreBatch(const BatchPlan& p){
   "Failures: "+std::to_string(failed)+"; saves unfinished: "+std::to_string(p.items.size()-accounted)+"\n"+
   "Journal: "+journal+"\n";
  if(!error.empty())r.summary+="STOP: "+error+"\n";
+ r.summary+=links;
  r.summary+=timer.summary()+"Saves without listing metadata may need first launch.\n";
  if(!externalIoFault){try{journalLine(journal,r.summary);}catch(...){r.complete=false;r.summary="WARNING: restore journal not finalized. Stop and keep backups.\n"+r.summary;lockRestores();}}
  logLine(r.summary);return r;
@@ -1544,7 +1576,7 @@ static void header(const string& s){clear();guiTitle=s;guiNotes.clear();gui.begi
 #elif defined(LISTING_RECOVERY_APP)
  printf(" SaveBridge Listing Test 0.3.1  |  %s\n",s.c_str());
 #else
- printf(" SaveBridge Wii 0.4.6  |  %s\n",s.c_str());
+ printf(" SaveBridge Wii 0.4.7  |  %s\n",s.c_str());
 #endif
  printf(" --------------------------------------------------------\n\n");}
 static void waitReturn(){
@@ -1765,7 +1797,7 @@ static string chooseSource(const string& only="",SourceFor use=SourceFor::Any){
    string title=imported?"Import folder":(rollback?string("Rollback"):snapshotKind(info))+" #"+number;
    auto created=createdTime(path);
    time_t when=created?created:(info.modified?info.modified:st.st_mtime);
-   string date=string(created?"Created  ":"Modified  ")+dateLabel(when);
+   string date=info.incomplete?"INCOMPLETE - check files":info.invalid?"INVALID - verify backup":string(created?"Created  ":"Modified  ")+dateLabel(when);
    int icon=imported?4:rollback?1:info.games?(info.hasMii?0:2):info.hasMii?3:4;
    entries.push_back({path,number,when,{title,date,inventoryLabel(info),icon}});
   }
@@ -1977,9 +2009,12 @@ static bool scanDevice(const char* name,const DISC_INTERFACE* iface,vector<Stora
   // guarded read-only cache above.
   const unsigned ss=1u<<raw->sector_shift;
   auto result=sbwstorage::scan(ss,[&](u32 lba,u8* dst){
-   return dvmDiscReadSectors(raw,dst,lba,1);
+   return sbwstorage::probeRead(lba,dst,ss,[&](u32 sector,u8* buffer){
+    return !quit&&dvmDiscReadSectors(raw,buffer,sector,1);
+   },[&](){++usbStats.readRetries;usleep(100000);});
   });
   for(auto& line:result.log)detectLine(line);
+  if(usbStats.readRetries)detectLine("USB partition read retries: "+std::to_string(usbStats.readRetries));
   unsigned found=0;
   for(auto& part:result.volumes){
    DvmDisc* guarded=usbGuard(raw,part);
@@ -2025,13 +2060,14 @@ static void discoverStorage(vector<StorageVolume>& volumes){
  detectLine("IOS "+std::to_string(IOS_GetVersion())+" | read-only scan");
  // The IOS preparation/reload is COMPLETE before this function is called.
  // Retry USB detection to allow slower enclosures time to become ready.
- for(unsigned i=1;i<=3&&!quit;i++){
+ for(unsigned i=1;i<=4&&!quit;i++){
   if(i>1){header("Storage detection");printf("IOS %d | read-only scan\n",IOS_GetVersion());}
   usbStats={};externalIoFault=false;
-  detectLine("USB attempt "+std::to_string(i)+"/3");
+  detectLine("USB attempt "+std::to_string(i)+"/4");
   if(scanDevice("usb",&__io_usbstorage,volumes))break;
-  if(i<3)sleep(1);
+  if(i<4&&!quit)sleep(i);
  }
+ if(volumes.empty()&&!quit)detectLine("USB unavailable. Check power, USB port and FAT32. Choose Rescan to retry.");
  if(!quit)scanDevice("sd",&__io_wiisd,volumes);
 }
 // Normal startup only mounts and opens ISFS. Output folders and diagnostic
@@ -2044,7 +2080,7 @@ static void prepareOutput(const string& device){
  if(device.rfind("usb",0)==0)usbWritesAllowed=true;
  for(auto& folder:vector<string>{root,join(root,"import"),join(root,"backups"),join(root,"rollback")})mk(folder);
  logPath=join(root,"diagnostics_v0404.txt");
- logLine("---- SaveBridge 0.4.6 session ----");logLine(detectionLog);
+ logLine("---- SaveBridge 0.4.7 session ----");logLine(detectionLog);
  logLine("Mounted device "+device+"; root "+root+"; IOS "+std::to_string(IOS_GetVersion())+"; NAND access "+(canRestore?"enabled":"not enabled"));
  if(externalIoFault)die("Storage initialization failed");
  outputReady=true;
@@ -2373,15 +2409,17 @@ static void backupSelectedMiis(const string& device){
  waitScanResult("Selected Mii backup",r,"selected_mii_backup.txt");
 }
 static void restoreSelectedMiis(const string& device){
- ensureWritable();string src=chooseSource("",SourceFor::MiiMerge);if(src.empty())return;string file=miiInput(src);
+ ensureWritable();string src=chooseSource("",SourceFor::MiiMerge);if(src.empty())return;requireHealthySnapshot(src);string file=miiInput(src);
  auto source=file==join(src,MII_SELECTION)?readSelection(file,loadNandDB().size()):loadDB(file);auto selected=chooseMiiSlots(source);if(selected.empty())return;
  auto plan=makeMiiPlan(source,loadNandDB(),MiiMode::Merge,&selected);
  string names;for(unsigned i:selected)names+=nameOf(miiRecord(source,i))+" (slot "+std::to_string(i+1)+")\n";
- if(!confirm(miiBudget().check()+"\n"+miiPlanSummary(plan)+"\nImport only these selected Miis? Existing destination slots and IDs remain unchanged; conflicts keep destination.\n"+names+"\nSource: "+file,true))return;
+ auto players=optionalSports();bool warn=false;
+ if(!confirm(miiBudget().check()+"\n"+reviewInstalledLinks(plan,false,warn,players)+miiPlanSummary(plan)+"\nImport only these selected Miis? Existing destination slots and IDs remain unchanged; conflicts keep destination.\n"+names+"\nSource: "+file,true))return;
  header("Restore selected Miis");prepareOutput(device);uiStage("Importing selected Miis");ScanResult r;
  try{
   miiBudget().check();prepareRestore();bool changed=restoreMii(file,MiiMode::Merge,&plan);r.complete=true;r.warnings=plan.conflicts!=0;
   r.summary=outcomeCounts("Selected Miis",plan.added+plan.identical,0,plan.conflicts,0)+outcomeCounts("Mii database",1,0,0,0)+miiPlanSummary(plan)+"\n"+(changed?"Database verified after selected import.":"Database unchanged.")+"\n";
+  r.summary+=reviewInstalledLinks(plan,true,r.warnings,players);
   r.details="Selected Miis:\n"+names+plan.details;
  }catch(const std::exception& e){r.summary=outcomeCounts("Mii database",0,1,0,0)+string("STOP: ")+e.what()+"\nNo selected imports claimed verified.\n";}
  logLine(r.summary);waitScanResult("Selected Mii results",r,"selected_mii_restore.txt");
@@ -2400,13 +2438,15 @@ static void miiMenu(const string& device){
    r.summary+="\nSnapshot: "+dest+"\n";autoVerify(r,dest,{},true);waitScanResult("Mii backup results",r,"mii_backup.txt");}}
   else if(x==2){
    ensureWritable();string src=chooseSource("",SourceFor::MiiDatabase);if(src.empty())continue;string db=join(src,"RFL_DB.dat");
+   requireHealthySnapshot(src);
    if(hasSelection(src))die("Use Restore selected Miis. Selection backups are merge only.");
    MiiMode mode;if(!chooseMiiMode(mode,false))continue;
    auto plan=previewMii(db,mode);
    string warning=mode==MiiMode::Replace?"Destination-only Miis will be replaced.":mode==MiiMode::MatchSlots?"Use backup slots for linked games. Keep local edits and all local Miis.":"Existing slots and IDs stay unchanged. ID conflicts keep the destination Mii. No Parade merge.";
-   if(confirm(miiBudget().check()+"\n"+miiPlanSummary(plan)+"\n"+warning+"\nSource: "+db,mode!=MiiMode::Replace)){
+   auto players=optionalSports();bool warn=false;
+   if(confirm(miiBudget().check()+"\n"+reviewInstalledLinks(plan,false,warn,players)+miiPlanSummary(plan)+"\n"+warning+"\nSource: "+db,mode!=MiiMode::Replace)){
     header("Mii restore");prepareOutput(device);ScanResult r;uiStage("Restoring Mii database");
-    try{miiBudget().check();prepareRestore();bool changed=restoreMii(db,mode,&plan);r.complete=true;r.summary=outcomeCounts("Mii database",1,0,0,0)+miiPlanSummary(plan)+"\n"+(changed?"Database installed and verified.":"Database unchanged.")+"\n";r.details=plan.details;}
+    try{miiBudget().check();prepareRestore();bool changed=restoreMii(db,mode,&plan);r.complete=true;r.summary=outcomeCounts("Mii database",1,0,0,0)+miiPlanSummary(plan)+"\n"+(changed?"Database installed and verified.":"Database unchanged.")+"\n";r.summary+=reviewInstalledLinks(plan,true,r.warnings,players);r.details=plan.details;}
     catch(const std::exception& e){r.summary=outcomeCounts("Mii database",0,1,0,0)+string("STOP: ")+e.what()+"\n";}
     waitScanResult("Mii restore results",r,"mii_restore.txt");
    }
@@ -2451,7 +2491,7 @@ static void rollbackManager(const string& device){
   if(k<0||k==4)return;
   if(k==0){verifySource(device,src);continue;}
   if(k==3){header("Rollback snapshot details");progress(snapshotDescription(info));progress("Snapshot: "+src);progress("Save/Mii rollback only: no title or listing removal.");waitReturn();continue;}
-  ensureWritable();
+  ensureWritable();requireHealthySnapshot(src);
   if(k==1){
    header("Reading rollback archives");auto games=namedArchiveGames(src);int i=chooseGame("Choose rollback game",games);if(i<0)continue;
    auto& g=games[i];auto approved=planRollbackGame(g.path,g.id);
@@ -2569,7 +2609,7 @@ int main(int argc,char** argv){
 #elif defined(LISTING_RECOVERY_APP)
  printf("SaveBridge Listing Test 0.3.1 - TMD-only recovery\n");
 #else
- printf("SaveBridge Wii 0.4.6 - initializing IOS access...\n");
+ printf("SaveBridge Wii 0.4.7 - initializing IOS access...\n");
 #endif
  fflush(stdout);
  // IMPORTANT: patch_ahbprot_reset() calls IOS_ReloadIOS(). Any live USB
@@ -2631,7 +2671,7 @@ int main(int argc,char** argv){
   }
   dev.clear();labels.clear();
   for(auto& v:volumes){dev.push_back(v.name+":");labels.push_back(v.label);}
-  if(dev.size()==1){d=0;break;}
+  // Keep rescan reachable when only SD was detected during USB spin-up.
   labels.push_back("Rescan SD / USB");
   labels.push_back("Storage detection details");
   int initial=0;
@@ -2692,7 +2732,7 @@ int main(int argc,char** argv){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
     dashboardUsage=sp.known&&sp.total?int((sp.total-sp.free)*100.0/sp.total):-1;
-    string status="v0.4.6 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
+    string status="v0.4.7 Beta | "+dev[d]+(canRestore?" Ready | Restore enabled":" Ready | Restore locked");
     if(!gui.active())status+=" | "+dashboardSpace;
     int i=menu("Main menu",options,status,last);
     if(i<0||i==7)break;

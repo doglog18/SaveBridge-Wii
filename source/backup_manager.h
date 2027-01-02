@@ -36,7 +36,8 @@ static string dateLabel(time_t t){
  char buf[24];if(!strftime(buf,sizeof buf,"%Y-%m-%d %H:%M",&tm))return "Date unavailable";
  return buf;
 }
-struct SnapshotInfo{uint64_t bytes=0;unsigned games=0,partial=0,files=0;int miis=-1;time_t modified=0;bool hasMii=false,selection=false;};
+#include "snapshot_health.h"
+struct SnapshotInfo{bool incomplete=false,invalid=false;uint64_t bytes=0;unsigned games=0,partial=0,files=0;int miis=-1;time_t modified=0;bool hasMii=false,selection=false;};
 static SnapshotInfo snapshotInfo(const string& path){
  SnapshotInfo s;auto files=snapshotFiles(path);s.files=files.size();
  for(auto& f:files){
@@ -50,6 +51,9 @@ static SnapshotInfo snapshotInfo(const string& path){
    catch(const std::exception&){s.miis=-1;}
   }
  }
+ s.incomplete=s.partial||exists(join(path,PENDING));
+ s.invalid=s.hasMii&&s.miis<0;
+ if(!s.incomplete)try{checkInventory(path,files);}catch(const std::exception&){s.invalid=true;}
  if(externalIoFault)die("Storage I/O fault while inspecting snapshot");
  return s;
 }
@@ -117,8 +121,13 @@ static bool verifyMiiFile(const string& path){
  return true;
 }
 struct CheckCount{unsigned good=0,bad=0,skip=0,notRun=0;};
-static ScanResult verifySnapshot(const string& dir){
+static ScanResult verifySnapshot(const string& dir,bool finishing){
  ScanResult r;ScanTimer timer;auto all=snapshotFiles(dir);
+ try{checkInventory(dir,all,finishing);}catch(const std::exception& e){
+  r.integrityFailed=true;r.warnings=true;r.complete=true;
+  r.summary=outcomeCounts("Snapshot inventory",0,1,0,0)+"Backup incomplete or invalid: "+e.what()+"\n";
+  r.details=r.summary;return r;
+ }
  enum Kind{Game,Mii,Owner,Disc,Incomplete};
  struct Task{Kind kind;string name;};
  vector<Task> tasks;std::set<string> names;
