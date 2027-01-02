@@ -1,0 +1,49 @@
+name: Publish SaveBridge Wii v0.4.6 Beta
+on:
+  push:
+    branches: [release/publish-v046-beta]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'doglog18/SaveBridge-Wii'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TARGET: e562ed00693e4d325c0ed283d0407d0c5f601fb1
+      ASSET: SaveBridge-Wii-v0.4.6-beta.zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e562ed00693e4d325c0ed283d0407d0c5f601fb1
+          persist-credentials: false
+      - name: Verify and package the tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$TARGET"
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18435243302/zip > build.zip
+          echo '85376f68d4209d0b04f06f89e9c6d0ff93b6b8659b1434ea11f54da4c49b9078  build.zip' | sha256sum -c -
+          mkdir bundle
+          unzip -q build.zip -d bundle
+          cmp README.md bundle/README.md
+          cmp CHANGELOG.md bundle/CHANGELOG.md
+          cmp RELEASE_NOTES.md bundle/RELEASE_NOTES.md
+          mkdir -p bundle/docs/screenshots
+          cp -r docs/screenshots/v046 bundle/docs/screenshots/
+          sed -e '1,2d' -e "s|(docs/screenshots/|(https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TARGET/docs/screenshots/|g" RELEASE_NOTES.md > notes.md
+          cd bundle
+          sha256sum -c SHA256SUMS
+          echo '8fe56c0d3e64d77523530227c2ba3ee78d965539b0f6d17cd65d7ae7672f5e46  apps/savebridge_wii/boot.dol' | sha256sum -c -
+          test "$(find . -type f | wc -l)" = 34
+          zip -q -X -r "../$ASSET" apps docs SHA256SUMS LICENSE* *.md
+          cd ..
+          unzip -tq "$ASSET"
+          sha256sum "$ASSET"
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.6-beta "$ASSET" --target "$TARGET" --prerelease --title 'SaveBridge Wii v0.4.6 Beta for Wii and Dolphin Emulator — Selective Backups and Restore Comparisons' --notes-file notes.md
