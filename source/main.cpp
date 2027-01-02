@@ -2687,7 +2687,7 @@ int main(int argc,char** argv){
    canRestore=iosPermissionsReady&&!externalIoFault;
    try{applyPreferences(Preferences::decode(smallText(join(root,"sbw-ui.cfg"))));}catch(const std::exception&){applyPreferences({});}
    int last=0;
-   vector<string> options={"Back Up Miis & Game Saves","Restore Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit","Settings"};
+   vector<string> options={"Back Up All Miis & Game Saves","Restore All Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit","Settings"};
    while(!quit&&!externalIoFault){
     auto sp=volumeSpace(dev[d]+"/");
     dashboardSpace=sp.known?sizeLabel(sp.free)+" free / "+sizeLabel(sp.total):"Storage space unavailable";
@@ -2700,7 +2700,7 @@ int main(int argc,char** argv){
     try{
      if(i==0){
       if(confirmBackup("Back up all saved games, Miis and available ownership/disc metadata to a new snapshot?")){
-       header("Back Up Miis & Game Saves");prepareOutput(dev[d]);auto r=backupEverything();waitScanResult("Backup results",r,"backup.txt");
+       header("Back Up All Miis & Game Saves");prepareOutput(dev[d]);auto r=backupEverything();waitScanResult("Backup results",r,"backup.txt");
       }
      }else if(i==1){
       ensureWritable();string src=chooseSource("",SourceFor::Combined);if(src.empty())continue;
@@ -2709,7 +2709,7 @@ int main(int argc,char** argv){
       header("Restore preflight");prepareOutput(dev[d]);auto plan=planBatch(src,mode);
       if(!plan.hasMii&&!plan.ready&&!plan.create){printf("No eligible files.\n%s",batchPreview(plan).c_str());waitReturn();continue;}
       if(reviewChanges(plan.changes,plan.budget)&&confirm(batchPreview(plan)+"Restore all eligible saves and add validated missing disc listings? Existing saves may be replaced; unsupported titles are skipped.",plan.listingUnsigned>0||(plan.hasMii&&mode!=MiiMode::Replace))){
-       header("Restore Miis & Game Saves");auto r=restoreBatch(plan);waitScanResult("Restore results",r,"restore.txt");
+       header("Restore All Miis & Game Saves");auto r=restoreBatch(plan);waitScanResult("Restore results",r,"restore.txt");
       }
      }else if(i==2)gameMenu(dev[d]);
      else if(i==3)miiMenu(dev[d]);

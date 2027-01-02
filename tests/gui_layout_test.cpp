@@ -71,7 +71,7 @@ int main(int argc,char** argv){
  assert(counts.size()==2&&counts[0].title=="Game archives"&&counts[0].success==12&&counts[0].failed==3&&counts[0].skipped==4&&counts[0].notRun==5&&counts[1].success==1);
  assert(parseCounts("Fake results:\nSuccessful: -1\nFailed: a\n").empty());
  for(auto& line:wrap("A deliberately long verification warning with many words and paths. "+std::string(200,'Z')))assert(width(line,2)<=544);
- const std::vector<string> items={"Back Up Miis & Game Saves","Restore Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit"};
+ const std::vector<string> items={"Back Up All Miis & Game Saves","Restore All Miis & Game Saves","Game Save Manager","Mii Manager","Manage Backups","Verify Backups","Tools & Diagnostics","Exit"};
  for(int h:{480,576,240}){
   int w=640,stride=w/2;constexpr uint32_t guard=0xabcdef01;std::vector<uint32_t> fb(stride*h+32,guard);
   Surface sf{fb.data()+16,w,h,stride};
@@ -91,7 +91,7 @@ int main(int argc,char** argv){
    cards[0].w=108;cards[0].h=152;cards[0].rgb.assign(108*152,0x286ed2);
    drawCoverGrid(sf,"Select games to restore",cards,0,17,0,true,2,80,160);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/covers.ppm",plain,w,h,stride);
-   drawProgress(sf,"Back Up Miis & Game Saves","Backing up","Mario Kart Wii [RMCE]",16,25,16,0,0);
+   drawProgress(sf,"Back Up All Miis & Game Saves","Backing up","Mario Kart Wii [RMCE]",16,25,16,0,0);
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/progress.ppm",plain,w,h,stride);
    drawResults(sf,"Restore results",counts[0],0,2,true,true,true,"Review skipped or failed items in details.");
    plain.assign(fb.begin()+16,fb.end()-16);dump(string(argv[1])+"/results.ppm",plain,w,h,stride);

@@ -225,9 +225,14 @@ inline void drawMenu(Surface& s,const string& title,const vector<string>& items,
    Rect r=tile(i);shell(s,r,i==sel);
    int id=items.size()==7&&i>=5?i+1:i;
    icon(s,r.x+10,r.y+15,id,colors[id]);
-   string label=items[i];auto lines=wrap(label,r.w-64,2);
+   string label=items[i];
+   const int available=r.w-60;
+   // Keep "Game Saves" together when a combined action needs two lines.
+   auto split=label.find(" & ");
+   if(split!=string::npos&&width(label)>available)label[split]='\n';
+   auto lines=wrap(label,available,2);
    int y=r.y+(r.h-int(std::min<size_t>(2,lines.size()))*20)/2;
-   for(size_t n=0;n<std::min<size_t>(2,lines.size());n++)text(s,r.x+56,y+20*n,lines[n],fg,2,r.w-64);
+   for(size_t n=0;n<std::min<size_t>(2,lines.size());n++)text(s,r.x+54,y+20*n,lines[n],fg,2,available);
   }
   if(!storage.empty()){
    text(s,32,415,storage,muted,2,390);

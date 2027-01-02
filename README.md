@@ -88,16 +88,16 @@ The executable should be at `apps/savebridge_wii/boot.dol`. Existing installatio
 1. Close Dolphin and back up your Dolphin user folder before restoring. Use a separate profile for testing. SaveBridge works with the active profile’s emulated Wii NAND.
 2. Enable the emulated Wii SD card. To restore an existing snapshot, copy its entire numbered folder to the virtual card under `savebridge/backups/`, keeping all metadata files together.
 3. Open the extracted `apps/savebridge_wii/boot.dol` in Dolphin. Confirm **sd: Ready** on the dashboard.
-4. Choose **Back Up Miis & Game Saves** to create a snapshot. Before restoring, run **Verify Backups** and **Tools & Diagnostics → Check backup (preflight)**. Review every confirmation page before allowing writes.
+4. Choose **Back Up All Miis & Game Saves** to create a snapshot. Before restoring, run **Verify Backups** and **Tools & Diagnostics → Check backup (preflight)**. Review every confirmation page before allowing writes.
 
 ## Migrating a Wii
 
-1. On the source Wii, choose **Back Up Miis & Game Saves** and confirm. Wait for the completed report.
+1. On the source Wii, choose **Back Up All Miis & Game Saves** and confirm. Wait for the completed report.
 2. Keep the entire numbered directory under `savebridge/backups/`, including the Mii database, archives and ownership/listing sidecars. Copy it to your computer as a second backup.
 3. Make a full NAND backup of the destination Wii and verify your recovery method. Ensure its Mii Channel has a valid initialized database. Do not delete the existing Miis.
 4. On the destination, choose **Tools & Diagnostics → Check backup (preflight)** to review eligibility without NAND changes.
 5. Start with one game or a Mii restore. Read all confirmation pages and the result. Check Wii Data Management and in-game progress.
-6. When satisfied, choose **Restore Miis & Game Saves**, select the source snapshot and Mii mode, review the preflight, and confirm with PLUS (GameCube R). B cancels.
+6. When satisfied, choose **Restore All Miis & Game Saves**, select the source snapshot and Mii mode, review the preflight, and confirm with PLUS (GameCube R). B cancels.
 7. Check the report, games and Miis. Preserve all rollback files.
 
 | Confirm the source backup | Check the results |
