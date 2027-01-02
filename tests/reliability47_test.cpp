@@ -5,6 +5,17 @@
 template<class Fn> static void rejected(Fn f){
  try{f();}catch(const std::exception&){return;}assert(false);
 }
+static PlayerLinks sportsTable(const vector<u8>& bytes){
+ if(bytes.size()!=SPORTS_BYTES)return {};
+ size_t pos=0;
+ auto result=readSports([&](size_t n){
+  assert(n<=CHUNK&&pos+n<=bytes.size());
+  memcpy(io,bytes.data()+pos,n);pos+=n;
+ });
+ assert(pos==bytes.size());
+ if(result.supported)assert(result.crc==~crc32(~0u,bytes.data(),bytes.size()));
+ return result;
+}
 int main(int argc,char** argv){
  assert(argc==6);
  char path[]="/tmp/sbw-reliability-XXXXXX";assert(mkdtemp(path));root=path;
@@ -29,6 +40,10 @@ int main(int argc,char** argv){
  vector<u8> db(MII_END);auto a=miiRecord(db,5);a[3]='A';a[24]=1;a[31]=2;
  memcpy(bytes.data()+0x60+99*0x455,a+24,8);
  auto players=sportsTable(bytes);assert(players.supported&&players.ids.size()==1);
+ auto full=bytes;
+ for(unsigned i=0;i<100;++i)memset(full.data()+0x60+i*0x455,i+1,8);
+ auto all=sportsTable(full);assert(all.ids.size()==100);
+ for(unsigned i=0;i<100;++i)assert(all.ids[i]==string(8,char(i+1)));
  // Exercise both the archive reader and the installed save reader with identical bytes.
  nandRoot=root+"/nand";auto data=np(titlePath(SPORTS_US),"data");
  fs::create_directories(pathFor(data.c_str()));

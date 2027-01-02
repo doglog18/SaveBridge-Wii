@@ -582,7 +582,9 @@ static string readArchive(const string& file,const string& stage="",const Attr* 
  if(kind==1){if(usage)usage->entries++;dirs.insert(rel);if(dest){ck(ISFS_CreateDir(p.c_str(),at.flags,3,3,3),"Create staging directory");setAttr(p,at);directoryAttrs.push_back({rel,true,at});}continue;}
  u32 rem=a.word();if(usage)usage->file(rem);total+=rem;if(total>512ULL*1024*1024)die("Archive exceeds Wii NAND capacity");u32 fileSize=rem;uint32_t c=~0u;
  if(dest){ck(ISFS_CreateFile(p.c_str(),at.flags,3,3,3),"Create staging file");setAttr(p,at);NFile f(p,ISFS_OPEN_WRITE);while(rem){u32 n=std::min<u32>(CHUNK,rem);a.get(io,n);c=crc32(c,io,n);f.write(io,n);rem-=n;}f.close();verifyAttr(p,at);NFile v(p,ISFS_OPEN_READ);if(v.size()!=fileSize)die("Staged file length mismatch");uint32_t d=~0u;rem=fileSize;while(rem){u32 n=std::min<u32>(CHUNK,rem);v.read(io,n);d=crc32(d,io,n);rem-=n;}if(c!=d)die("Staged file verification failed");}
- else if(sports&&t==SPORTS_US&&rel=="RPSports.dat"&&rem==SPORTS_BYTES){vector<u8> bytes(rem);a.get(bytes.data(),rem);*sports=sportsTable(bytes);}
+ else if(sports&&t==SPORTS_US&&rel=="RPSports.dat"&&rem==SPORTS_BYTES){
+  *sports=readSports([&](size_t n){a.get(io,n);});
+ }
  else while(rem){u32 n=std::min<u32>(CHUNK,rem);a.get(io,n);rem-=n;}
  }
  a.finishRead();if(digest)*digest=~a.crc;if(dest)for(auto i=directoryAttrs.rbegin();i!=directoryAttrs.rend();++i)verifyAttr(np(stage,i->rel),i->a);return t;
@@ -2126,7 +2128,7 @@ static int cardPicker(const string& title,const vector<Item>& games,int& cursor,
    cards.clear();
    for(int i=first;i<std::min<int>(games.size(),first+sbwgui::COVER_PER_PAGE);i++){
     if(quit||externalIoFault)break;
-    cards.push_back(makeCard(games[i]));
+    cards.push_back(makeCard(games[i],i));
    }
    loadedPage=page;
   }
@@ -2186,19 +2188,26 @@ static sbwart::Cover nativeIcon(const NamedGame& g){
  return {};
 }
 static int coverGamePicker(const string& title,const vector<NamedGame>& games,int& cursor,std::set<string>* selected=nullptr){
- auto dirs=coverDirectories();BackupIndex index;
- return cardPicker(title,games,cursor,selected,[&](const NamedGame& g){
+ sbwart::PageCovers covers(coverDirectories());
+ std::unique_ptr<BackupIndex> index;
+ return cardPicker(title,games,cursor,selected,[&](const NamedGame& g,int i){
+  if(i%sbwgui::COVER_PER_PAGE==0){
+   covers.reset();
+   for(int j=i;j<std::min<int>(games.size(),i+sbwgui::COVER_PER_PAGE);++j)
+    if(games[j].id.compare(0,8,"00010000")==0) covers.wanted.insert(sbwnames::gameCode(games[j].id));
+  }
   auto code=sbwnames::gameCode(g.id);
   sbwart::Cover art;
   if(prefs.icons)art=nativeIcon(g);
-  if(!art.valid()&&g.id.substr(0,8)=="00010000")art=sbwart::load(dirs,code);
+  if(!art.valid()&&g.id.compare(0,8,"00010000")==0)art=covers.load(code);
   if(!art.valid()&&!prefs.icons)art=nativeIcon(g);
   auto card=sbwgui::CoverCard{g.name,code.empty()||g.id.substr(0,8)!="00010000"?g.id:code,false,art.w,art.h,std::move(art.rgb)};
   try{
    Payload p;
    if(g.path.empty()){
     measureLive(np(titlePath(g.id),"data"),p);card.status=p.blocks();
-    card.state=backupState(index,g.id);
+    if(!index)index=std::make_unique<BackupIndex>();
+    card.state=backupState(*index,g.id);
    }else{
     if(readArchive(g.path,"",nullptr,nullptr,&p)!=g.id)die("Wrong title");
     card.status=p.blocks();card.state=card.status;
@@ -2341,7 +2350,7 @@ static std::set<unsigned> miiPicker(const vector<unsigned char>& b,const string&
  bool grid=gui.active()&&!prefs.lists;
  while(!quit){
   if(grid){
-   int k=cardPicker(title,items,cursor,multi?&chosen:nullptr,[&](const MiiItem& item){
+   int k=cardPicker(title,items,cursor,multi?&chosen:nullptr,[&](const MiiItem& item,int){
     constexpr int size=sbwpreview::side;
     return sbwgui::CoverCard{item.name,"Slot "+std::to_string(item.id+1),false,size,size,
      sbwpreview::portrait(miiRecord(b,item.id),MII_BYTES),

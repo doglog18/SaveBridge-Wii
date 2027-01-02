@@ -20,10 +20,25 @@ int main(){
  assert(matchingName("RMCE01.png","RMCE")&&matchingName("rmce.PNG","RMCE")&&!matchingName("RMCP01.png","RMCE")&&!matchingName("../RMCE.png","RMCE"));
  char pattern[]="/tmp/sbw-cover-XXXXXX";assert(mkdtemp(pattern));string dir=pattern;
  write(dir+"/RMCE01.png",bytes);write(dir+"/RMCP01.png",bytes);
- assert(findIn(dir,"RMCE")==dir+"/RMCE01.png");assert(load({dir},"RMCE").valid());
- write(dir+"/RMCE02.png",bytes);assert(findIn(dir,"RMCE").empty());
- write(dir+"/RMCE.png",bytes);assert(findIn(dir,"RMCE")==dir+"/RMCE.png");assert(load({dir},"RMCE").valid());
- assert(!load({dir},"ZZZZ").valid());
+ PageCovers page({dir});page.wanted={"RMCE","RMCP","ZZZZ"};
+ assert(page.load("RMCE").valid()&&page.scanned.size()==1);
+ assert(page.scanned[0].at("RMCE").name=="RMCE01.png");
+ write(dir+"/RMCE02.png",bytes);
+ assert(page.load("RMCP").valid()&&page.scanned.size()==1);
+ assert(!page.load("ZZZZ").valid());
+ page.reset();page.wanted={"RMCE"};assert(!page.load("RMCE").valid());
+ write(dir+"/RMCE.png",bytes);page.reset();page.wanted={"RMCE"};
+ assert(page.load("RMCE").valid()&&page.scanned[0].at("RMCE").name=="RMCE.png");
+ assert(!page.scanned[0].count("RMCP"));
+ auto alt=dir+"/alt";fs::create_directory(alt);write(alt+"/RMCE.png",bad);
+ PageCovers fallback({alt,dir});fallback.wanted={"RMCE"};
+ assert(fallback.load("RMCE").valid()&&fallback.scanned.size()==2);
+ PageCovers grid({dir,alt});
+ for(int i=0;i<8;++i){
+  auto code="ABC"+std::to_string(i);grid.wanted.insert(code);write(dir+"/"+code+".png",bytes);
+ }
+ for(auto& code:grid.wanted)assert(grid.load(code).valid());
+ assert(grid.scanned.size()==1&&grid.scanned.front().size()==8);
  using namespace sbwgui;
  constexpr uint32_t guard=0xabcdef01;std::vector<uint32_t> fb(640*480/2+32,guard);
  Surface sf{fb.data()+16,640,480,320};

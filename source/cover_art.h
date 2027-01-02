@@ -8,6 +8,10 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <map>
+#include <set>
+#include <cerrno>
+#include <memory>
 #include <dirent.h>
 #include <sys/stat.h>
 
@@ -24,21 +28,34 @@ inline bool matchingName(const string& raw,const string& code){
 }
 // Four-character title IDs include region. Match exact ID4 first, then
 // an unambiguous same-region ID6. Never guess between different regions.
-inline string findIn(const string& dir,const string& code){
- DIR* d=opendir(dir.c_str());if(!d)return {};
- string exact,full;unsigned exactCount=0,fullCount=0,entries=0;
- bool complete=true;
- for(;;){
-  auto* e=readdir(d);if(!e)break;
-  if(++entries>20000){complete=false;break;}
-  string n=e->d_name;if(!matchingName(n,code))continue;
-  string path=dir+"/"+n;struct stat st{};
-  if(stat(path.c_str(),&st)||!S_ISREG(st.st_mode)||st.st_size<=0||uint64_t(st.st_size)>MAX_FILE)continue;
-  if(n.size()==8){exact=path;exactCount++;}else{full=path;fullCount++;}
+struct Match {
+ string name;
+ unsigned exact=0,full=0;
+ void add(const string& n){
+  if(n.size()==8){++exact;name=n;}
+  else{++full;if(!exact)name=n;}
  }
- closedir(d);
- if(!complete)return {};
- return exactCount==1?exact:exactCount==0&&fullCount==1?full:string();
+ bool unique()const{return exact==1||(!exact&&full==1);}
+};
+using Matches=std::map<string,Match>;
+inline Matches scanDirectory(const string& dir,const std::set<string>& wanted){
+ std::unique_ptr<DIR,decltype(&closedir)> d(opendir(dir.c_str()),closedir);
+ Matches matches;
+ if(!d)return {};
+ for(unsigned entries=0;;++entries){
+  errno=0;
+  auto* e=readdir(d.get());
+  if(!e){if(errno)return {};break;}
+  if(entries>=20000)return {}; // Never accept an ambiguous partial scan.
+  size_t len=strlen(e->d_name);
+  if(len!=8&&len!=10)continue;
+  string n=e->d_name,code=upper(n.substr(0,4));
+  if(!wanted.count(code)||!matchingName(n,code))continue;
+  struct stat st{};
+  if(stat((dir+"/"+n).c_str(),&st)||!S_ISREG(st.st_mode)||st.st_size<=0||uint64_t(st.st_size)>MAX_FILE)continue;
+  matches[code].add(n);
+ }
+ return matches;
 }
 inline Cover decode(const vector<unsigned char>& bytes){
  Cover out;
@@ -67,19 +84,31 @@ inline Cover decode(const vector<unsigned char>& bytes){
  }catch(...){png_image_free(&img);return {};}
  return out;
 }
-inline Cover load(const vector<string>& dirs,const string& code){
- if(code.size()!=4||!std::all_of(code.begin(),code.end(),codeChar))return {};
- for(auto& dir:dirs){
-  auto p=findIn(dir,code);if(p.empty())continue;
-  FILE* f=fopen(p.c_str(),"rb");if(!f)continue;
-  vector<unsigned char> bytes;
-  bool ok=false;
-  try{
-   if(!fseek(f,0,SEEK_END)){long n=ftell(f);if(n>0&&size_t(n)<=MAX_FILE&&!fseek(f,0,SEEK_SET)){bytes.resize(n);ok=fread(bytes.data(),1,bytes.size(),f)==bytes.size()&&fgetc(f)==EOF&&!ferror(f);}}
-  }catch(...){}
-  fclose(f);
-  if(ok){auto art=decode(bytes);if(art.valid())return art;}
+// Page-local, lazy directory scans. Cache only filenames for visible games.
+// A corrupt PNG still falls through to the next folder in priority order.
+struct PageCovers{
+ vector<string> dirs;
+ std::set<string> wanted;
+ vector<Matches> scanned;
+ explicit PageCovers(vector<string> paths):dirs(std::move(paths)){}
+ void reset(){wanted.clear();scanned.clear();}
+ Cover load(const string& code){
+  if(code.size()!=4||!std::all_of(code.begin(),code.end(),codeChar)||!wanted.count(code))return {};
+  for(size_t i=0;i<dirs.size();++i){
+   if(i==scanned.size())scanned.push_back(scanDirectory(dirs[i],wanted));
+   auto it=scanned[i].find(code);
+   if(it==scanned[i].end()||!it->second.unique())continue;
+   auto p=dirs[i]+"/"+it->second.name;
+   FILE* f=fopen(p.c_str(),"rb");if(!f)continue;
+   vector<unsigned char> bytes;
+   bool ok=false;
+   try{
+    if(!fseek(f,0,SEEK_END)){long n=ftell(f);if(n>0&&size_t(n)<=MAX_FILE&&!fseek(f,0,SEEK_SET)){bytes.resize(n);ok=fread(bytes.data(),1,bytes.size(),f)==bytes.size()&&fgetc(f)==EOF&&!ferror(f);}}
+   }catch(...){}
+   fclose(f);
+   if(ok){auto art=decode(bytes);if(art.valid())return art;}
+  }
+  return {};
  }
- return {};
-}
+};
 }

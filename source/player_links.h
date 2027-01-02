@@ -8,15 +8,33 @@ struct PlayerLinks{
  u32 crc=0;
  vector<string> ids;
 };
-static PlayerLinks sportsTable(const vector<u8>& bytes){
+// Both sources stream the entire file, even for unrecognized headers:
+// the enclosing archive must still consume and verify every byte.
+template<class ReadChunk>
+static PlayerLinks readSports(ReadChunk readChunk){
  PlayerLinks table;
- if(bytes.size()!=SPORTS_BYTES||memcmp(bytes.data(),"RPSP0000",8))return table;
- table.supported=true;table.crc=~crc32(~0u,bytes.data(),bytes.size());
- for(unsigned i=0;i<100;i++){
-  const u8* id=bytes.data()+0x60+i*0x455;
-  if(std::all_of(id,id+8,[](u8 b){return b==0;}))continue;
-  table.ids.emplace_back(reinterpret_cast<const char*>(id),8);
+ u32 crc=~0u;
+ size_t next=0x60;
+ u8 id[8];
+ for(size_t pos=0;pos<SPORTS_BYTES;){
+  const size_t n=std::min(CHUNK,SPORTS_BYTES-pos);
+  readChunk(n);
+  if(!pos)table.supported=!memcmp(io,"RPSP0000",8);
+  if(table.supported){
+   crc=crc32(crc,io,n);
+   while(next<0x60+100*0x455 && next<pos+n){
+    // Carry a partial ID across chunk boundaries.
+    size_t start=std::max(pos,next),end=std::min(next+sizeof id,pos+n);
+    memcpy(id+(start-next),io+(start-pos),end-start);
+    if(end<next+sizeof id)break;
+    if(std::any_of(id,id+sizeof id,[](u8 b){return b!=0;}))
+     table.ids.emplace_back(reinterpret_cast<const char*>(id),sizeof id);
+    next+=0x455;
+   }
+  }
+  pos+=n;
  }
+ if(table.supported)table.crc=~crc;
  return table;
 }
 static PlayerLinks installedSports(){
@@ -24,12 +42,7 @@ static PlayerLinks installedSports(){
  Attr attr{};if(getAttr(path,attr)==-106)return {};
  NFile file(path,ISFS_OPEN_READ);
  if(file.size()!=SPORTS_BYTES)return {};
- vector<u8> bytes(SPORTS_BYTES);
- for(size_t pos=0;pos<bytes.size();){
-  size_t n=std::min(CHUNK,bytes.size()-pos);file.read(io,n);
-  memcpy(bytes.data()+pos,io,n);pos+=n;
- }
- return sportsTable(bytes);
+ return readSports([&](size_t n){file.read(io,n);});
 }
 static int exactMiiSlot(const vector<u8>& db,const string& id){
  if(db.size()<MII_END||id.size()!=8)return -1;
